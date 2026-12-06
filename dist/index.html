@@ -134,11 +134,37 @@ button:disabled{opacity:.6;cursor:wait}
 .photo-clear{margin:0 0 .8rem}
 [hidden]{display:none!important}
 
+
+.hero h1[data-custom-title]{max-width:85%;padding-inline:.08em;white-space:normal;text-align:center;overflow-wrap:anywhere;font-size:calc(clamp(1.45rem,min(9.3vw,9svh),5.45rem) * var(--title-scale,1))}
+.map:not([data-empty]) .hero h1[data-custom-title]{font-size:calc(clamp(1.6rem,min(7vw,8.6svh),4.6rem) * var(--title-scale,1))}
+@media(max-width:540px){.map:not([data-empty]) .hero h1[data-custom-title]{font-size:calc(clamp(1.7rem,9.4vw,3.15rem) * var(--title-scale,1))}}
+
+
+.group-controls{display:flex;gap:.55rem;justify-content:center;flex-wrap:wrap}
+.group-controls:not(:has(button:not([hidden]))){display:none}
+.group-controls button{background:transparent;border:0;box-shadow:none;padding:.3rem .4rem}
+.group-controls button:hover{text-decoration:underline}
+.editor .group-field{display:flex;align-items:center;gap:.55rem}
+.editor .group-field input{width:auto;accent-color:#765592}
+.favorite.group .favorite-title{top:48%;transform:translateY(-50%);font-size:clamp(.85rem,1.6vw,1.15rem);color:#49346a;-webkit-line-clamp:2}
+.favorite-count{position:absolute;top:69%;z-index:1;inset-inline:12%;color:#6d5985;font:500 .69rem/1.2 system-ui,sans-serif}
+
+
+.movie-lookup{margin:0 0 1rem}
+.movie-query-row{display:flex;align-items:center;gap:.5rem}
+.movie-query-row input{min-width:0}
+.movie-query-row .add{flex:none}
+.movie-results{display:grid;gap:.35rem;max-height:13rem;overflow:auto}
+.movie-result{display:flex;align-items:center;gap:.7rem;width:100%;text-align:left;overflow-wrap:anywhere;background:#fffb;border:1px solid #fff;border-radius:.7rem;color:inherit;padding:.4rem .6rem;font:inherit;cursor:pointer}
+.movie-result img{width:2.15rem;height:3rem;object-fit:cover;border-radius:.28rem}
+.movie-credits{margin-top:.55rem;font-size:.8rem}
+.movie-credits img{display:block;width:4.5rem;margin:.4rem 0}
 </style>
 </head>
 <body>
 <main class="sky">
 <div class="site-tools" role="group" aria-label="Site controls">
+<button class="open-settings" type="button">Settings</button>
 <button class="add account" type="button">Sign in</button>
 <button class="add import-file" type="button" hidden>Import bubbles</button>
 <button class="add import-local" type="button" hidden>Import this browser’s bubbles</button>
@@ -161,9 +187,10 @@ button:disabled{opacity:.6;cursor:wait}
 <canvas class="links" aria-hidden="true"></canvas>
 <div class="branch"></div>
 <div class="hub">
-<div class="orb hero"><span class="halo" aria-hidden="true"></span><h1>Rem’s World</h1></div>
+<div class="orb hero"><span class="halo" aria-hidden="true"></span><h1>Rem’s World</h1><h1 class="group-title" data-custom-title tabindex="-1" hidden></h1></div>
+<div class="group-controls"><button class="add group-back" type="button" hidden>Back</button><button class="add edit-group" type="button" hidden>Edit group</button></div>
 <div class="cloud-controls">
-<button class="add" type="button" hidden>Add bubble</button>
+<button class="add add-bubble" type="button" hidden>Add bubble</button>
 
 
 
@@ -179,6 +206,22 @@ button:disabled{opacity:.6;cursor:wait}
 <form>
 <h2 id="editor-title">Add a favorite</h2>
 <label>Title<input name="title" maxlength="60" required autocomplete="off"></label>
+<label class="group-field"><input name="isGroup" type="checkbox"> Group bubble</label>
+<details class="movie-lookup">
+<summary>Search movies</summary>
+<label for="movie-query">Movie title or IMDb link</label>
+<div class="movie-query-row">
+<input id="movie-query" type="search" maxlength="250" autocomplete="off">
+<button type="button" class="add movie-search">Search</button>
+</div>
+<p class="feedback movie-status" role="status"></p>
+<div class="movie-results" aria-label="Movie results"></div>
+<details class="movie-credits">
+<summary>Credits</summary>
+<a href="https://www.themoviedb.org" target="_blank" rel="noopener"><img alt="TMDB" src="tmdb-logo.svg"></a>
+This product uses the TMDB API but is not endorsed or certified by TMDB.
+</details>
+</details>
 <label class="note-field">Body<textarea name="body" maxlength="4000"></textarea></label>
 <label class="photo-input">Image<input name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp"></label>
 <img class="photo-preview" alt="Bubble image preview" hidden>
@@ -218,7 +261,7 @@ const map = document.querySelector(".map");
 const hero = document.querySelector(".hero");
 const canvas = document.querySelector(".links");
 const branches = Array.from(document.querySelectorAll(".branch"));
-const addButton = document.querySelector(".add:not(.account):not(.import-file):not(.import-local)");
+const addButton = document.querySelector(".add-bubble");
 const editor = document.querySelector(".editor");
 const form = editor.querySelector("form");
 const title = form.elements.namedItem("title");
@@ -264,7 +307,7 @@ function setControls() {
 async function loadBubbles(userId) {
   const saved = [];
   for (let offset = 0; ; offset += 100) {
-    const {data, error} = await client.from("bubbles").select("id,title,body,image_data")
+    const {data, error} = await client.from("bubbles").select("id,title,body,image_data,parent_id,is_group")
       .eq("user_id", userId).order("created_at").order("id").range(offset, offset + 99);
     if (error) throw error;
     saved.push(...data);
@@ -275,6 +318,7 @@ async function loadBubbles(userId) {
 async function setUser(userId) {
   if (activeUser === userId) return;
   activeUser = userId;
+  currentParent = null;
   cloudReady = false;
   bubbles = [];
   if (editor.open) editor.close();
@@ -345,28 +389,65 @@ async function importBubbles(entries) {
   importButton.disabled = importLocal.disabled = addButton.disabled = accountButton.disabled = true;
   cloudStatus.textContent = "Importing bubbles…";
   try {
+
+    const sourceGroups = new Map();
+    for (const entry of entries) {
+      if (entry.id != null) {
+        if (typeof entry.id !== "string" || sourceGroups.has(entry.id)) throw new Error("Invalid bubble ID");
+        sourceGroups.set(entry.id, entry);
+      }
+    }
+    const depths = new Map();
+    function depth(entry, path = new Set()) {
+      if (depths.has(entry)) return depths.get(entry);
+      if (path.has(entry)) throw new Error("Circular groups");
+      const parent = entry.parent_id == null ? null : sourceGroups.get(entry.parent_id);
+      if (entry.parent_id != null && !parent?.is_group) throw new Error("Missing parent group");
+      path.add(entry);
+      const level = parent ? depth(parent, path) + 1 : 0;
+      path.delete(entry);
+      depths.set(entry, level);
+      return level;
+    }
+    entries.forEach(entry => depth(entry));
     const used = new Map();
     const importTime = Date.now();
-    const rows = await Promise.all(entries.map(async ({title, body, image_data}, index) => {
+    const records = await Promise.all(entries.map(async (entry, index) => {
+      const {title, body, image_data} = entry;
       const content = JSON.stringify(image_data ? [title, body, image_data] : [title, body]);
       const occurrence = used.get(content) ?? 0;
-      used.set(content, occurrence + 1);
-      const input = new TextEncoder().encode(JSON.stringify([userId, content, occurrence]));
+      const nested = !!entry.is_group || entry.parent_id != null;
+      if (!nested) used.set(content, occurrence + 1);
+      const identity = nested ? [userId, "grouped", entry.id] : [userId, content, occurrence];
+      if (nested && !entry.id) throw new Error("Missing bubble ID");
+      const input = new TextEncoder().encode(JSON.stringify(identity));
       const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", input)).slice(0, 16);
       bytes[6] = (bytes[6] & 15) | 128;
       bytes[8] = (bytes[8] & 63) | 128;
       const hex = Array.from(bytes, x => x.toString(16).padStart(2, "0")).join("");
-      const id = hex.replace(/^(........)(....)(....)(....)(............)$/, "$1-$2-$3-$4-$5");
-      return {id, user_id:userId, title, body, image_data:image_data ?? null, created_at:new Date(importTime + index).toISOString()};
+      const id = hex.replace(/^(........)(....)(....)(....)(............)$/, (_all, a, b, c, d, e) => [a,b,c,d,e].join("-"));
+      return {entry, row:{id, user_id:userId, title, body, image_data:image_data ?? null,
+        is_group:!!entry.is_group, parent_id:null, created_at:new Date(importTime + index).toISOString()}};
     }));
-    if (activeUser !== userId) return;
-    for (let offset = 0; offset < rows.length; offset += 10) {
-      if (activeUser !== userId) return;
-      const {error} = await client.from("bubbles").upsert(
-        rows.slice(offset, offset + 10), {onConflict:"id", ignoreDuplicates:true}
-      );
-      if (error) throw error;
+    const ids = new Map(records.map(({entry, row}) => [entry.id, row.id]));
+    const levels = new Map();
+    for (const {entry, row} of records) {
+      row.parent_id = entry.parent_id == null ? null : ids.get(entry.parent_id);
+      const level = depths.get(entry);
+      if (!levels.has(level)) levels.set(level, []);
+      levels.get(level).push(row);
     }
+    for (const level of [...levels.keys()].sort((a, b) => a - b)) {
+      const rows = levels.get(level);
+      for (let offset = 0; offset < rows.length; offset += 10) {
+        if (activeUser !== userId) return;
+        const {error} = await client.from("bubbles").upsert(
+          rows.slice(offset, offset + 10), {onConflict:"id", ignoreDuplicates:true}
+        );
+        if (error) throw error;
+      }
+    }
+
     const saved = await loadBubbles(userId);
     if (activeUser !== userId) return;
     bubbles = saved;
@@ -411,7 +492,7 @@ function validPhoto(value) {
 function setPhoto(value) {
   photoData = validPhoto(value) ? value : null;
   photoPreview.hidden = photoClear.hidden = !photoData;
-  noteField.hidden = !!photoData;
+  updateGroupEditor();
   if (photoData) photoPreview.src = photoData;
   else photoPreview.removeAttribute("src");
 }
@@ -473,6 +554,139 @@ photoClear.addEventListener("click", () => {
   body.focus();
 });
 
+
+const rootHeading = hero.querySelector("h1");
+const groupHeading = hero.querySelector(".group-title");
+const groupToggle = form.elements.namedItem("isGroup");
+const backButton = document.querySelector(".group-back");
+const editGroupButton = document.querySelector(".edit-group");
+let currentParent = null;
+
+function updateGroupEditor() {
+  const group = groupToggle.checked;
+  noteField.hidden = group || !!photoData;
+  form.querySelector(".photo-input").hidden = group;
+  movieLookup.hidden = group;
+  photoPreview.hidden = photoClear.hidden = group || !photoData;
+}
+
+groupToggle.addEventListener("change", updateGroupEditor);
+backButton.addEventListener("click", () => {
+  const leaving = currentParent;
+  currentParent = bubbles.find(bubble => bubble.id === leaving)?.parent_id ?? null;
+  renderBubbles();
+  (bubbleButtons.find(button => button.dataset.bubbleId === leaving) ?? addButton).focus();
+});
+editGroupButton.addEventListener("click", () => {
+  const index = bubbles.findIndex(bubble => bubble.id === currentParent);
+  if (index >= 0) openEditor(index, editGroupButton);
+});
+
+
+const movieLookup = form.querySelector(".movie-lookup");
+const movieQuery = movieLookup.querySelector("input");
+const movieSearch = movieLookup.querySelector(".movie-search");
+const movieResults = movieLookup.querySelector(".movie-results");
+const movieStatus = movieLookup.querySelector(".movie-status");
+let movieRevision = 0;
+
+function resetMovieLookup() {
+  movieRevision++;
+  movieLookup.open = false;
+  movieQuery.value = "";
+  movieSearch.disabled = false;
+  movieStatus.textContent = "";
+  movieResults.replaceChildren();
+}
+
+async function movieRequest(params) {
+  const {data, error} = await client.auth.getSession();
+  if (error || !data.session) throw new Error("Sign in again to search movies.");
+  const response = await fetch("/api/movies?" + new URLSearchParams(params), {
+    headers:{Authorization:"Bearer " + data.session.access_token}
+  });
+  if (!response.ok) {
+    const message = await response.json().catch(() => null);
+    throw new Error(message?.error ?? "Movie search is unavailable. Check your Vercel deployment.");
+  }
+  return response;
+}
+
+async function chooseMovie(movie) {
+  if (editorSave.disabled || groupToggle.checked) return;
+  const revision = ++photoRevision;
+  editorSave.disabled = true;
+  movieStatus.textContent = movie.poster ? "Preparing poster…" : "";
+  const name = (movie.title + (movie.year ? " (" + movie.year + ")" : "")).slice(0, 60);
+  try {
+    const photo = movie.poster
+      ? await preparePhoto(await (await movieRequest({poster:movie.poster})).blob())
+      : null;
+    if (photoRevision !== revision || !editor.open) return;
+    title.value = name;
+    setPhoto(photo);
+    resetMovieLookup();
+    feedback.textContent = photo ? "Poster added. Save bubble to keep it." : "Title added. This movie has no poster.";
+    title.focus();
+  } catch {
+    if (photoRevision === revision && editor.open) {
+      title.value = name;
+      movieStatus.textContent = "Couldn’t load the poster. You can retry or save the title.";
+    }
+  } finally {
+    if (photoRevision === revision) {
+      editorSave.disabled = false;
+      movieSearch.disabled = false;
+    }
+  }
+}
+
+async function searchMovies() {
+  if (editorSave.disabled || movieSearch.disabled || groupToggle.checked) return;
+  const query = movieQuery.value.trim();
+  if (!query) {
+    movieStatus.textContent = "Enter a movie title or IMDb link.";
+    movieQuery.focus();
+    return;
+  }
+  const revision = ++movieRevision;
+  movieSearch.disabled = true;
+  movieStatus.textContent = "Searching…";
+  movieResults.replaceChildren();
+  try {
+    const {movies} = await (await movieRequest({q:query})).json();
+    if (movieRevision !== revision || !editor.open) return;
+    movieStatus.textContent = movies.length ? "Choose a movie." : "No movies found.";
+    for (const movie of movies) {
+      const result = document.createElement("button");
+      result.type = "button";
+      result.className = "movie-result";
+      if (movie.poster) {
+        const image = document.createElement("img");
+        image.src = "https://image.tmdb.org/t/p/w92" + movie.poster;
+        image.alt = "";
+        image.loading = "lazy";
+        result.append(image);
+      }
+      result.append(movie.title + (movie.year ? " (" + movie.year + ")" : ""));
+      result.addEventListener("click", () => chooseMovie(movie));
+      movieResults.append(result);
+    }
+  } catch (error) {
+    if (movieRevision === revision) movieStatus.textContent = error.message;
+  } finally {
+    if (movieRevision === revision) movieSearch.disabled = false;
+  }
+}
+
+movieSearch.addEventListener("click", searchMovies);
+movieQuery.addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.isComposing) {
+    event.preventDefault();
+    searchMovies();
+  }
+});
+
 function queueConnections() {
   if (!connectionFrame) connectionFrame = requestAnimationFrame(drawConnections);
 }
@@ -529,6 +743,9 @@ function openEditor(index, trigger) {
   photoRevision++;
   photoInput.value = "";
   editorSave.disabled = false;
+  groupToggle.checked = !!bubble?.is_group;
+  groupToggle.disabled = !!bubble?.is_group;
+  resetMovieLookup();
   setPhoto(bubble?.image_data);
   feedback.textContent = "";
   editor.showModal();
@@ -536,13 +753,32 @@ function openEditor(index, trigger) {
 }
 
 function renderBubbles() {
-  map.toggleAttribute("data-empty", bubbles.length === 0);
+
+  const parent = bubbles.find(bubble => bubble.id === currentParent && bubble.is_group);
+  if (!parent) currentParent = null;
+  const childCounts = new Map();
+  const children = [];
+  bubbles.forEach((bubble, index) => {
+    const parentId = bubble.parent_id ?? null;
+    childCounts.set(parentId, (childCounts.get(parentId) ?? 0) + 1);
+    if (parentId === currentParent) children.push({bubble, index});
+  });
+  const isGroup = !!parent;
+  rootHeading.hidden = isGroup;
+  groupHeading.hidden = backButton.hidden = editGroupButton.hidden = !isGroup;
+  if (parent) {
+    groupHeading.textContent = parent.title;
+    groupHeading.style.setProperty("--title-scale", Math.max(.5, Math.min(1, 15 / Array.from(parent.title).length)));
+  }
+
+  map.toggleAttribute("data-empty", children.length === 0);
   branches.forEach(branch => branch.replaceChildren());
   bubbleButtons = [];
-  bubbles.forEach((bubble, index) => {
+  children.forEach(({bubble, index}, position) => {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "orb favorite";
+    button.dataset.bubbleId = bubble.id;
     button.setAttribute("aria-label", bubble.title);
     button.style.setProperty("--favorite-duration", (7 + index % 5) + "s");
     button.style.setProperty("--favorite-delay", (-1.7 * (index % 6)) + "s");
@@ -553,7 +789,14 @@ function renderBubbles() {
     const note = document.createElement("span");
     note.className = "favorite-body";
     note.textContent = bubble.body;
-    if (validPhoto(bubble.image_data)) {
+    if (bubble.is_group) {
+      button.classList.add("group");
+      const count = childCounts.get(bubble.id) ?? 0;
+      const countLabel = document.createElement("span");
+      countLabel.className = "favorite-count";
+      countLabel.textContent = count + (count === 1 ? " bubble" : " bubbles");
+      button.append(label, countLabel);
+    } else if (validPhoto(bubble.image_data)) {
       const photo = document.createElement("img");
       photo.className = "favorite-photo";
       photo.alt = "";
@@ -563,8 +806,16 @@ function renderBubbles() {
     } else {
       button.append(label, note);
     }
-    button.addEventListener("click", () => openEditor(index, button));
-    branches[index % branches.length].append(button);
+    button.addEventListener("click", () => {
+      if (!bubble.is_group) {
+        openEditor(index, button);
+        return;
+      }
+      currentParent = bubble.id;
+      renderBubbles();
+      groupHeading.focus();
+    });
+    branches[position % branches.length].append(button);
     bubbleButtons.push(button);
   });
   queueConnections();
@@ -593,7 +844,14 @@ form.addEventListener("submit", async event => {
   const userId = activeUser;
   const id = editing === null ? null : bubbles[editing]?.id;
   if (editing !== null && !id) return;
-  const entry = {title:name, body:photoData ? "" : body.value.trim(), image_data:photoData};
+  const group = groupToggle.checked;
+  const existing = editing === null ? null : bubbles[editing];
+  const entry = {
+    title:name, is_group:group,
+    parent_id:existing ? existing.parent_id ?? null : currentParent,
+    body:group || photoData ? "" : body.value.trim(),
+    image_data:group ? null : photoData
+  };
   saveButton.disabled = true;
   feedback.textContent = "Saving…";
   try {
@@ -601,14 +859,14 @@ form.addEventListener("submit", async event => {
     const request = id
       ? table.update(entry).eq("id", id).eq("user_id", userId)
       : table.insert({...entry, user_id:userId});
-    const {data, error} = await request.select("id,title,body,image_data").single();
+    const {data, error} = await request.select("id,title,body,image_data,parent_id,is_group").single();
     if (error) throw error;
     if (activeUser !== userId) return;
     const index = id ? bubbles.findIndex(bubble => bubble.id === id) : bubbles.length;
     if (index < 0) return;
     bubbles[index] = data;
     renderBubbles();
-    returnFocus = bubbleButtons[index] ?? addButton;
+    returnFocus = bubbleButtons.find(button => button.dataset.bubbleId === data.id) ?? editGroupButton;
     editor.close();
   } catch {
     if (activeUser === userId) feedback.textContent = "Couldn’t save your bubble. Your draft is still here.";
@@ -629,5 +887,18 @@ if (client) {
 new ResizeObserver(queueConnections).observe(map);
 renderBubbles();
 </script>
+<dialog class="editor settings-dialog" aria-labelledby="settings-title">
+<form>
+<h2 id="settings-title">Settings</h2>
+<label>Center bubble title<input name="centerTitle" maxlength="40" required></label>
+<p class="feedback" role="status"></p>
+<div class="editor-actions">
+<button class="cancel reset-title" type="button">Reset to default</button>
+<button class="cancel close-settings" type="button">Cancel</button>
+<button class="save" type="submit">Save title</button>
+</div>
+</form>
+</dialog>
+<script src="center-settings.js" defer></script>
 </body>
 </html>
