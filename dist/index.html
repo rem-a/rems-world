@@ -106,6 +106,11 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
   .favorite{width:min(30vw,7.5rem)}
   .favorite-body{-webkit-line-clamp:2}
 }
+
+.cloud-controls{display:flex;justify-content:center;gap:.5rem;flex-wrap:wrap}
+.cloud-status{max-width:20rem;margin:0;text-align:center;color:#49346a;font:.875rem/1.4 system-ui,sans-serif}
+[hidden]{display:none!important}
+button:disabled{opacity:.6;cursor:wait}
 </style>
 </head>
 <body>
@@ -128,7 +133,14 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 <div class="branch"></div>
 <div class="hub">
 <div class="orb hero"><span class="halo" aria-hidden="true"></span><h1>Rem’s World</h1></div>
-<button class="add" type="button">Add bubble</button>
+<div class="cloud-controls">
+<button class="add" type="button" hidden>Add bubble</button>
+<button class="add account" type="button">Sign in</button>
+<button class="add import-file" type="button" hidden>Import bubbles</button>
+<button class="add import-local" type="button" hidden>Import this browser’s bubbles</button>
+<input class="bubble-file" type="file" accept=".json,application/json" hidden>
+</div>
+<p class="cloud-status" role="status"></p>
 </div>
 <div class="branch"></div>
 </section>
@@ -146,6 +158,19 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 </div>
 </form>
 </dialog>
+<dialog class="editor login" aria-labelledby="login-title">
+<form>
+<h2 id="login-title">Sign in to Rem’s World</h2>
+<label>Email<input name="email" type="email" autocomplete="username" required></label>
+<label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+<p class="feedback" role="status"></p>
+<div class="editor-actions">
+<button class="cancel" type="button">Cancel</button>
+<button class="save" type="submit">Sign in</button>
+</div>
+</form>
+</dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const sky = document.querySelector(".sky");
 const motionButton = document.querySelector(".motion");
@@ -161,7 +186,7 @@ const map = document.querySelector(".map");
 const hero = document.querySelector(".hero");
 const canvas = document.querySelector(".links");
 const branches = Array.from(document.querySelectorAll(".branch"));
-const addButton = document.querySelector(".add");
+const addButton = document.querySelector(".add:not(.account):not(.import-file):not(.import-local)");
 const editor = document.querySelector(".editor");
 const form = editor.querySelector("form");
 const title = form.elements.namedItem("title");
@@ -171,18 +196,166 @@ const storageKey = "rems-life:favorites:v1";
 let bubbles = [];
 let editing = null;
 let returnFocus = addButton;
-let available = true;
 let connectionFrame = 0;
 let bubbleButtons = [];
 
-try {
-  const stored = JSON.parse(localStorage.getItem(storageKey) || "[]");
-  if (Array.isArray(stored)) {
-    bubbles = stored.filter(item => typeof item?.title === "string" && typeof item?.body === "string");
-  }
-} catch {
-  available = false;
+
+const client = window.supabase?.createClient(
+  "https://lrztjdkgevdgaaxbnzrr.supabase.co",
+  "sb_publishable_y9SMbfF8REzvzxya6NkAcQ_H4qg6tK2"
+);
+const accountButton = document.querySelector(".account");
+const importButton = document.querySelector(".import-file");
+const importLocal = document.querySelector(".import-local");
+const fileInput = document.querySelector(".bubble-file");
+const cloudStatus = document.querySelector(".cloud-status");
+const login = document.querySelector(".login");
+const loginForm = login.querySelector("form");
+const loginFeedback = login.querySelector(".feedback");
+const saveButton = form.querySelector(".save");
+let activeUser = null;
+let cloudReady = false;
+let importing = false;
+
+function readLocalBubbles() {
+  try { return JSON.parse(localStorage.getItem(storageKey) || "[]"); }
+  catch { return []; }
 }
+
+function setControls() {
+  addButton.hidden = !cloudReady;
+  importButton.hidden = !cloudReady;
+  importLocal.hidden = !cloudReady || !readLocalBubbles()?.length;
+  accountButton.textContent = activeUser ? "Sign out" : "Sign in";
+}
+
+async function loadBubbles(userId) {
+  const saved = [];
+  for (let offset = 0; ; offset += 500) {
+    const {data, error} = await client.from("bubbles").select("id,title,body")
+      .eq("user_id", userId).order("created_at").order("id").range(offset, offset + 499);
+    if (error) throw error;
+    saved.push(...data);
+    if (data.length < 500) return saved;
+  }
+}
+
+async function setUser(userId) {
+  if (activeUser === userId) return;
+  activeUser = userId;
+  cloudReady = false;
+  bubbles = [];
+  if (editor.open) editor.close();
+  renderBubbles();
+  setControls();
+  cloudStatus.textContent = userId ? "Loading your bubbles…" : "";
+  if (!userId) return;
+
+  try {
+    const saved = await loadBubbles(userId);
+    if (activeUser !== userId) return;
+    bubbles = saved;
+    cloudReady = true;
+    cloudStatus.textContent = "";
+    renderBubbles();
+    setControls();
+  } catch {
+    if (activeUser === userId) cloudStatus.textContent = "Couldn’t load your bubbles. Check your connection and reload.";
+  }
+}
+
+accountButton.addEventListener("click", async () => {
+  if (!activeUser) {
+    loginFeedback.textContent = "";
+    login.showModal();
+    return;
+  }
+  accountButton.disabled = true;
+  const {error} = await client.auth.signOut({scope:"local"});
+  accountButton.disabled = false;
+  if (error) cloudStatus.textContent = "Couldn’t sign out. Please try again.";
+  else await setUser(null);
+});
+
+login.querySelector(".cancel").addEventListener("click", () => login.close());
+loginForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  const submit = login.querySelector(".save");
+  submit.disabled = true;
+  loginFeedback.textContent = "";
+  try {
+    const {data, error} = await client.auth.signInWithPassword({
+      email:loginForm.elements.email.value.trim(),
+      password:loginForm.elements.password.value
+    });
+    if (error) throw error;
+    loginForm.reset();
+    login.close();
+    await setUser(data.user.id);
+  } catch {
+    loginFeedback.textContent = "Couldn’t sign in. Check your email and password and try again.";
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+async function importBubbles(entries) {
+  if (!cloudReady || importing) return;
+  if (!Array.isArray(entries) || !entries.length || entries.length > 1000 ||
+      entries.some(item => typeof item?.title !== "string" || typeof item?.body !== "string" ||
+        !item.title.trim() || item.title.length > 60 || item.body.length > 4000)) {
+    cloudStatus.textContent = "Choose a Rem’s World JSON backup with up to 1,000 valid bubbles.";
+    return;
+  }
+
+  const userId = activeUser;
+  importing = true;
+  importButton.disabled = importLocal.disabled = addButton.disabled = accountButton.disabled = true;
+  cloudStatus.textContent = "Importing bubbles…";
+  try {
+    const used = new Map();
+    const importTime = Date.now();
+    const rows = await Promise.all(entries.map(async ({title, body}, index) => {
+      const content = JSON.stringify([title, body]);
+      const occurrence = used.get(content) ?? 0;
+      used.set(content, occurrence + 1);
+      const input = new TextEncoder().encode(JSON.stringify([userId, content, occurrence]));
+      const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", input)).slice(0, 16);
+      bytes[6] = (bytes[6] & 15) | 128;
+      bytes[8] = (bytes[8] & 63) | 128;
+      const hex = Array.from(bytes, x => x.toString(16).padStart(2, "0")).join("");
+      const id = hex.replace(/^(........)(....)(....)(....)(............)$/, "$1-$2-$3-$4-$5");
+      return {id, user_id:userId, title, body, created_at:new Date(importTime + index).toISOString()};
+    }));
+    if (activeUser !== userId) return;
+    const {error} = await client.from("bubbles").upsert(rows, {onConflict:"id", ignoreDuplicates:true});
+    if (error) throw error;
+    const saved = await loadBubbles(userId);
+    if (activeUser !== userId) return;
+    bubbles = saved;
+    renderBubbles();
+    cloudStatus.textContent = "Import complete.";
+  } catch {
+    if (activeUser === userId) cloudStatus.textContent = "Couldn’t finish importing. You can retry with the same backup.";
+  } finally {
+    importing = false;
+    importButton.disabled = importLocal.disabled = addButton.disabled = accountButton.disabled = false;
+  }
+}
+
+importButton.addEventListener("click", () => fileInput.click());
+importLocal.addEventListener("click", () => importBubbles(readLocalBubbles()));
+fileInput.addEventListener("change", async () => {
+  const file = fileInput.files[0];
+  fileInput.value = "";
+  if (!file) return;
+  try {
+    if (file.size > 20_000_000) throw new Error("File too large");
+    await importBubbles(JSON.parse(await file.text()));
+  } catch {
+    cloudStatus.textContent = "Couldn’t read that JSON backup.";
+  }
+});
 
 function queueConnections() {
   if (!connectionFrame) connectionFrame = requestAnimationFrame(drawConnections);
@@ -269,38 +442,60 @@ function renderBubbles() {
 }
 
 addButton.addEventListener("click", () => openEditor(null, addButton));
-form.querySelector(".cancel").addEventListener("click", () => editor.close());
+form.querySelector(".cancel").addEventListener("click", () => {
+  if (!saveButton.disabled) editor.close();
+});
+editor.addEventListener("cancel", event => {
+  if (saveButton.disabled) event.preventDefault();
+});
 editor.addEventListener("close", () => {
   (returnFocus.isConnected ? returnFocus : addButton).focus({preventScroll:true});
 });
 
-form.addEventListener("submit", event => {
+form.addEventListener("submit", async event => {
   event.preventDefault();
+  if (!cloudReady || saveButton.disabled) return;
   const name = title.value.trim();
   if (!name) {
     feedback.textContent = "Give your bubble a title.";
     title.focus();
     return;
   }
-
+  const userId = activeUser;
+  const id = editing === null ? null : bubbles[editing]?.id;
+  if (editing !== null && !id) return;
   const entry = {title:name, body:body.value.trim()};
-  const next = bubbles.slice();
-  if (editing === null) next.push(entry);
-  else next[editing] = entry;
+  saveButton.disabled = true;
+  feedback.textContent = "Saving…";
   try {
-    if (!available) throw new Error("Storage unavailable");
-    localStorage.setItem(storageKey, JSON.stringify(next));
+    const table = client.from("bubbles");
+    const request = id
+      ? table.update(entry).eq("id", id).eq("user_id", userId)
+      : table.insert({...entry, user_id:userId});
+    const {data, error} = await request.select("id,title,body").single();
+    if (error) throw error;
+    if (activeUser !== userId) return;
+    const index = id ? bubbles.findIndex(bubble => bubble.id === id) : bubbles.length;
+    if (index < 0) return;
+    bubbles[index] = data;
+    renderBubbles();
+    returnFocus = bubbleButtons[index] ?? addButton;
+    editor.close();
   } catch {
-    feedback.textContent = "This browser couldn’t save your changes. Your draft is still here.";
-    return;
+    if (activeUser === userId) feedback.textContent = "Couldn’t save your bubble. Your draft is still here.";
+  } finally {
+    saveButton.disabled = false;
   }
-  const savedIndex = editing ?? next.length - 1;
-  bubbles = next;
-  renderBubbles();
-  const branch = branches[savedIndex % branches.length];
-  returnFocus = branch.children[Math.floor(savedIndex / branches.length)] ?? addButton;
-  editor.close();
 });
+
+if (client) {
+  client.auth.onAuthStateChange((_event, session) => {
+    setTimeout(() => setUser(session?.user.id ?? null), 0);
+  });
+} else {
+  accountButton.disabled = true;
+  cloudStatus.textContent = "Couldn’t connect to Supabase. Reload to try again.";
+}
 
 new ResizeObserver(queueConnections).observe(map);
 renderBubbles();
