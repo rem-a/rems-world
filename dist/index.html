@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="favicon.ico" sizes="any">
 <meta name="theme-color" content="#ede3fa">
 <meta name="description" content="An iridescent bubble floating through a pastel sky.">
 <title>Rem’s World</title>
@@ -111,10 +112,38 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .cloud-status{max-width:20rem;margin:0;text-align:center;color:#49346a;font:.875rem/1.4 system-ui,sans-serif}
 [hidden]{display:none!important}
 button:disabled{opacity:.6;cursor:wait}
+
+.site-tools{position:absolute;z-index:3;top:max(.65rem,env(safe-area-inset-top));right:max(.8rem,env(safe-area-inset-right));left:max(.8rem,env(safe-area-inset-left));display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:.12rem .5rem}
+.site-tools button{position:static;min-height:2.2rem;padding:.35rem .4rem;border:0;border-radius:.3rem;background:transparent;box-shadow:none;color:#49346a;font:500 .8125rem/1.2 system-ui,sans-serif}
+.site-tools button:hover{background:transparent;text-decoration:underline;text-underline-offset:.22em}
+.sky{padding-top:5rem;padding-bottom:2rem}
+@media(max-width:480px){.sky{padding-top:6.25rem}.site-tools{gap:0 .25rem}}
+@media(pointer:fine){
+  html{cursor:url("sparkle-cursor.png") 12 12,auto}
+  button:not(:disabled){cursor:url("sparkle-pointer.png") 12 12,pointer}
+  button:disabled{cursor:wait}
+  input,textarea{cursor:text}
+}
+
+
+.favorite-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.favorite.has-photo::before,.favorite.has-photo::after{z-index:1}
+.favorite.has-photo .favorite-title{z-index:2;color:white;text-shadow:0 1px 3px #221631,0 0 7px #221631}
+.photo-input input{padding:.45rem}
+.photo-preview{width:5rem;height:5rem;margin:0 0 .8rem;border-radius:50%;object-fit:cover}
+.photo-clear{margin:0 0 .8rem}
+[hidden]{display:none!important}
+
 </style>
 </head>
 <body>
 <main class="sky">
+<div class="site-tools" role="group" aria-label="Site controls">
+<button class="add account" type="button">Sign in</button>
+<button class="add import-file" type="button" hidden>Import bubbles</button>
+<button class="add import-local" type="button" hidden>Import this browser’s bubbles</button>
+<button class="motion" type="button" hidden>Pause animation</button>
+</div>
 <div class="clouds" aria-hidden="true"></div>
 <div class="orb drift" aria-hidden="true" style="--size:clamp(3rem,10vw,9rem);--x:12%;--y:22%;--delay:-7s"></div>
 <div class="orb drift" aria-hidden="true" style="--size:clamp(1rem,4vw,3.5rem);--x:74%;--y:19%;--time:8s"></div>
@@ -135,22 +164,25 @@ button:disabled{opacity:.6;cursor:wait}
 <div class="orb hero"><span class="halo" aria-hidden="true"></span><h1>Rem’s World</h1></div>
 <div class="cloud-controls">
 <button class="add" type="button" hidden>Add bubble</button>
-<button class="add account" type="button">Sign in</button>
-<button class="add import-file" type="button" hidden>Import bubbles</button>
-<button class="add import-local" type="button" hidden>Import this browser’s bubbles</button>
+
+
+
 <input class="bubble-file" type="file" accept=".json,application/json" hidden>
 </div>
 <p class="cloud-status" role="status"></p>
 </div>
 <div class="branch"></div>
 </section>
-<button class="motion" type="button" hidden>Pause animation</button>
+
 </main>
 <dialog class="editor" aria-labelledby="editor-title">
 <form>
 <h2 id="editor-title">Add a favorite</h2>
 <label>Title<input name="title" maxlength="60" required autocomplete="off"></label>
-<label>Body<textarea name="body" maxlength="4000"></textarea></label>
+<label class="note-field">Body<textarea name="body" maxlength="4000"></textarea></label>
+<label class="photo-input">Image<input name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp"></label>
+<img class="photo-preview" alt="Bubble image preview" hidden>
+<button type="button" class="cancel photo-clear" hidden>Remove image</button>
 <p class="feedback" role="status"></p>
 <div class="editor-actions">
 <button type="button" class="cancel">Cancel</button>
@@ -231,12 +263,12 @@ function setControls() {
 
 async function loadBubbles(userId) {
   const saved = [];
-  for (let offset = 0; ; offset += 500) {
-    const {data, error} = await client.from("bubbles").select("id,title,body")
-      .eq("user_id", userId).order("created_at").order("id").range(offset, offset + 499);
+  for (let offset = 0; ; offset += 100) {
+    const {data, error} = await client.from("bubbles").select("id,title,body,image_data")
+      .eq("user_id", userId).order("created_at").order("id").range(offset, offset + 99);
     if (error) throw error;
     saved.push(...data);
-    if (data.length < 500) return saved;
+    if (data.length < 100) return saved;
   }
 }
 
@@ -303,7 +335,7 @@ async function importBubbles(entries) {
   if (!cloudReady || importing) return;
   if (!Array.isArray(entries) || !entries.length || entries.length > 1000 ||
       entries.some(item => typeof item?.title !== "string" || typeof item?.body !== "string" ||
-        !item.title.trim() || item.title.length > 60 || item.body.length > 4000)) {
+        !item.title.trim() || item.title.length > 60 || item.body.length > 4000 || (item.image_data != null && !validPhoto(item.image_data)))) {
     cloudStatus.textContent = "Choose a Rem’s World JSON backup with up to 1,000 valid bubbles.";
     return;
   }
@@ -315,8 +347,8 @@ async function importBubbles(entries) {
   try {
     const used = new Map();
     const importTime = Date.now();
-    const rows = await Promise.all(entries.map(async ({title, body}, index) => {
-      const content = JSON.stringify([title, body]);
+    const rows = await Promise.all(entries.map(async ({title, body, image_data}, index) => {
+      const content = JSON.stringify(image_data ? [title, body, image_data] : [title, body]);
       const occurrence = used.get(content) ?? 0;
       used.set(content, occurrence + 1);
       const input = new TextEncoder().encode(JSON.stringify([userId, content, occurrence]));
@@ -325,11 +357,16 @@ async function importBubbles(entries) {
       bytes[8] = (bytes[8] & 63) | 128;
       const hex = Array.from(bytes, x => x.toString(16).padStart(2, "0")).join("");
       const id = hex.replace(/^(........)(....)(....)(....)(............)$/, "$1-$2-$3-$4-$5");
-      return {id, user_id:userId, title, body, created_at:new Date(importTime + index).toISOString()};
+      return {id, user_id:userId, title, body, image_data:image_data ?? null, created_at:new Date(importTime + index).toISOString()};
     }));
     if (activeUser !== userId) return;
-    const {error} = await client.from("bubbles").upsert(rows, {onConflict:"id", ignoreDuplicates:true});
-    if (error) throw error;
+    for (let offset = 0; offset < rows.length; offset += 10) {
+      if (activeUser !== userId) return;
+      const {error} = await client.from("bubbles").upsert(
+        rows.slice(offset, offset + 10), {onConflict:"id", ignoreDuplicates:true}
+      );
+      if (error) throw error;
+    }
     const saved = await loadBubbles(userId);
     if (activeUser !== userId) return;
     bubbles = saved;
@@ -355,6 +392,85 @@ fileInput.addEventListener("change", async () => {
   } catch {
     cloudStatus.textContent = "Couldn’t read that JSON backup.";
   }
+});
+
+
+const photoInput = form.elements.namedItem("photo");
+const photoPreview = form.querySelector(".photo-preview");
+const photoClear = form.querySelector(".photo-clear");
+const noteField = form.querySelector(".note-field");
+const editorSave = form.querySelector(".editor-actions .save");
+let photoData = null;
+let photoRevision = 0;
+
+function validPhoto(value) {
+  return typeof value === "string" && value.length <= 200000 &&
+    /^data:image\/jpeg;base64,[a-z0-9+/]+={0,2}$/i.test(value);
+}
+
+function setPhoto(value) {
+  photoData = validPhoto(value) ? value : null;
+  photoPreview.hidden = photoClear.hidden = !photoData;
+  noteField.hidden = !!photoData;
+  if (photoData) photoPreview.src = photoData;
+  else photoPreview.removeAttribute("src");
+}
+
+async function preparePhoto(file) {
+  if (!/^image\/(jpeg|png|webp|gif|avif|bmp)$/.test(file.type) || file.size > 20 * 1024 * 1024) {
+    throw new Error("Unsupported image");
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const side = Math.min(image.naturalWidth, image.naturalHeight);
+    if (!side) throw new Error("Empty image");
+    const photoCanvas = document.createElement("canvas");
+    photoCanvas.width = photoCanvas.height = Math.min(side, 512);
+    const context = photoCanvas.getContext("2d");
+    context.fillStyle = "#f7eafb";
+    context.fillRect(0, 0, photoCanvas.width, photoCanvas.height);
+    context.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2,
+      side, side, 0, 0, photoCanvas.width, photoCanvas.height);
+    for (const quality of [.84, .68, .5, .35]) {
+      const encoded = photoCanvas.toDataURL("image/jpeg", quality);
+      if (validPhoto(encoded)) return encoded;
+    }
+    throw new Error("Image is too large");
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+photoInput.addEventListener("change", async () => {
+  const file = photoInput.files[0];
+  if (!file) return;
+  const revision = ++photoRevision;
+  editorSave.disabled = true;
+  feedback.textContent = "Preparing image…";
+  try {
+    const photo = await preparePhoto(file);
+    if (photoRevision !== revision) return;
+    setPhoto(photo);
+    feedback.textContent = "";
+  } catch {
+    if (photoRevision === revision) feedback.textContent = "Couldn’t open that image. Try a JPG, PNG, or WebP under 20 MB.";
+  } finally {
+    if (photoRevision === revision) {
+      photoInput.value = "";
+      editorSave.disabled = false;
+    }
+  }
+});
+
+photoClear.addEventListener("click", () => {
+  photoRevision++;
+  editorSave.disabled = false;
+  setPhoto(null);
+  feedback.textContent = "";
+  body.focus();
 });
 
 function queueConnections() {
@@ -410,6 +526,10 @@ function openEditor(index, trigger) {
   editor.querySelector("h2").textContent = bubble ? "Edit bubble" : "Add a favorite";
   title.value = bubble?.title ?? "";
   body.value = bubble?.body ?? "";
+  photoRevision++;
+  photoInput.value = "";
+  editorSave.disabled = false;
+  setPhoto(bubble?.image_data);
   feedback.textContent = "";
   editor.showModal();
   title.focus();
@@ -433,7 +553,16 @@ function renderBubbles() {
     const note = document.createElement("span");
     note.className = "favorite-body";
     note.textContent = bubble.body;
-    button.append(label, note);
+    if (validPhoto(bubble.image_data)) {
+      const photo = document.createElement("img");
+      photo.className = "favorite-photo";
+      photo.alt = "";
+      photo.src = bubble.image_data;
+      button.classList.add("has-photo");
+      button.append(photo, label);
+    } else {
+      button.append(label, note);
+    }
     button.addEventListener("click", () => openEditor(index, button));
     branches[index % branches.length].append(button);
     bubbleButtons.push(button);
@@ -442,7 +571,7 @@ function renderBubbles() {
 }
 
 addButton.addEventListener("click", () => openEditor(null, addButton));
-form.querySelector(".cancel").addEventListener("click", () => {
+form.querySelector(".editor-actions .cancel").addEventListener("click", () => {
   if (!saveButton.disabled) editor.close();
 });
 editor.addEventListener("cancel", event => {
@@ -464,7 +593,7 @@ form.addEventListener("submit", async event => {
   const userId = activeUser;
   const id = editing === null ? null : bubbles[editing]?.id;
   if (editing !== null && !id) return;
-  const entry = {title:name, body:body.value.trim()};
+  const entry = {title:name, body:photoData ? "" : body.value.trim(), image_data:photoData};
   saveButton.disabled = true;
   feedback.textContent = "Saving…";
   try {
@@ -472,7 +601,7 @@ form.addEventListener("submit", async event => {
     const request = id
       ? table.update(entry).eq("id", id).eq("user_id", userId)
       : table.insert({...entry, user_id:userId});
-    const {data, error} = await request.select("id,title,body").single();
+    const {data, error} = await request.select("id,title,body,image_data").single();
     if (error) throw error;
     if (activeUser !== userId) return;
     const index = id ? bubbles.findIndex(bubble => bubble.id === id) : bubbles.length;
