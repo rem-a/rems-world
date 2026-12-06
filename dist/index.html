@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ede3fa">
+<meta name="description" content="An iridescent bubble floating through a pastel sky.">
+<title>Rem’s World</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:#ebe2fa;color:#49346a}
+.sky{min-height:100svh;position:relative;isolation:isolate;overflow:hidden;display:grid;place-items:center;
+background:radial-gradient(ellipse at 13% 23%,#ffdfef 0%,transparent 47%),radial-gradient(ellipse at 94% 26%,#d6f5fa 0%,transparent 49%),radial-gradient(ellipse at 78% 95%,#ffdcee 0%,transparent 46%),linear-gradient(147deg,#ecddfa 12%,#e7e0fc 56%,#d9edfb 100%)}
+.clouds{position:absolute;inset:-20%;z-index:-1;pointer-events:none;background:
+radial-gradient(ellipse 27% 5% at 21% 48%,#fff9 0%,transparent 100%),
+radial-gradient(ellipse 26% 7% at 74% 55%,#fff9 0%,transparent 100%),
+radial-gradient(ellipse 30% 5% at 49% 70%,#fff8 0%,transparent 100%),
+radial-gradient(ellipse 25% 4% at 67% 30%,#fff9 0%,transparent 100%);
+filter:blur(16px);transform:rotate(-22deg) scale(1.16)}
+.orb{position:relative;border-radius:50%;aspect-ratio:1;display:grid;place-items:center;
+background:radial-gradient(ellipse at 33% 22%,#fff9,transparent 31%),radial-gradient(ellipse at 66% 70%,#ffe9f8aa,transparent 57%),radial-gradient(circle at 51% 49%,#fff5 43%,#c7b2ee55 66%,#fff7 72%),conic-gradient(from 25deg,#fce5f588,#bceff49c,#fdf0b88c,#ffb9e291,#bca8f2b0,#aee9f295,#fce5f588);
+border:1px solid #fff9;box-shadow:inset 6px 5px 18px #fffb,inset -8px -8px 20px #fff9,0 0 30px #fff6,0 16px 65px #9474c127}
+.orb::before,.orb::after{content:"";position:absolute;border-radius:50%;pointer-events:none}
+.orb::before{inset:3.5%;border:2px solid transparent;border-top-color:#fffe;border-bottom-color:#fff9;transform:rotate(-32deg);filter:blur(1.3px)}
+.orb::after{width:34%;height:12%;left:13%;top:14%;background:radial-gradient(ellipse,#fffd,transparent 70%);transform:rotate(-36deg);filter:blur(3px)}
+.hero{width:min(72vw,29rem,69svh);z-index:1}
+h1{margin:0;white-space:nowrap;font:400 4rem/1.1 Georgia,serif;position:relative;z-index:1;text-shadow:0 1px 4px #fffa,0 0 28px #fff}
+.drift{position:absolute;width:var(--size);left:var(--x);top:var(--y);opacity:var(--opacity,.8)}
+.spark{position:absolute;left:var(--x);top:var(--y);width:var(--size);aspect-ratio:1;pointer-events:none;animation:twinkle var(--shine,4.8s) ease-in-out infinite;animation-delay:var(--delay,-2s)}
+.spark::before{content:"";position:absolute;inset:0;background:#fff;clip-path:polygon(50% 0,60% 39%,100% 50%,60% 60%,50% 100%,39% 60%,0 50%,39% 39%)}
+.spark:nth-of-type(2n){--shine:3.9s}
+.spark:nth-of-type(3n){--shine:5.7s}
+@keyframes twinkle{
+  0%,100%{opacity:.34;transform:scale(.68) rotate(-9deg);filter:drop-shadow(0 0 1px #fff0)}
+  43%{opacity:1;transform:scale(1.36) rotate(7deg);filter:drop-shadow(0 0 7px #fff) drop-shadow(0 0 3px #fff)}
+  68%{opacity:.72;transform:scale(1.02);filter:drop-shadow(0 0 3px #fff)}
+}
+@font-face{font-family:"Pinyon Script";src:url("pinyon-script.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
+.hero{animation:float 7s ease-in-out infinite}
+.hero h1{font-family:"Pinyon Script","Segoe Script",Georgia,cursive;font-style:normal;font-size:clamp(1.45rem,min(9.3vw,9svh),5.45rem);letter-spacing:0;padding:0 .15em .06em}
+.halo{position:absolute;inset:-7%;z-index:-1;border-radius:50%;pointer-events:none;background:radial-gradient(circle,transparent 51%,#fff8 63%,#f9dfff44 70%,transparent 76%);filter:blur(15px);opacity:.55;animation:glow 7s ease-in-out infinite}
+.drift{animation:drift var(--time,12s) ease-in-out infinite;animation-delay:var(--delay,-3s)}
+.drift:nth-of-type(3n){--sway:-15px;--lift:-25px}
+.drift:nth-of-type(3n + 1){--sway:13px;--lift:-18px}
+.drift:nth-of-type(3n + 2){--sway:19px;--lift:-29px}
+@keyframes float{
+  0%,100%{transform:translate(-7px,6px) rotate(-1.5deg)}
+  28%{transform:translate(3px,-11px) rotate(.2deg)}
+  54%{transform:translate(17px,-32px) rotate(1.6deg)}
+  80%{transform:translate(0,0) rotate(.4deg)}
+}
+@keyframes glow{
+  0%,100%{opacity:.43;transform:scale(.98)}
+  50%{opacity:.96;transform:scale(1.08)}
+}
+@keyframes drift{
+  0%,100%{transform:translate(0,7px) scale(.98)}
+  35%{transform:translate(var(--sway),var(--lift)) scale(1.035)}
+  70%{transform:translate(calc(-.5 * var(--sway)),-6px) scale(1)}
+}
+.motion{position:absolute;z-index:2;right:max(1rem,env(safe-area-inset-right));bottom:max(1rem,env(safe-area-inset-bottom));padding:.62rem .94rem;border:1px solid #fff9;border-radius:2rem;background:#fff8;color:#49346a;font:500 .875rem/1.2 system-ui,sans-serif;cursor:pointer}
+.motion:focus-visible{outline:2px solid #69548a;outline-offset:3px}
+.sky[data-motion="paused"] :is(.hero,.halo,.drift,.spark,.favorite){animation-play-state:paused}
+
+.sky{position:relative;padding:2rem 1rem 5rem}
+.map{width:min(100%,76rem);display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;justify-items:center;gap:clamp(.6rem,3vw,3rem);position:relative;z-index:1}
+.map[data-empty]{grid-template-columns:1fr}
+.map[data-empty] .branch{display:none}
+.branch{display:flex;flex-direction:column;align-items:center;gap:1rem;width:100%;position:relative;z-index:1}
+.links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.hub{display:grid;justify-items:center;gap:1.3rem;z-index:2}
+.map:not([data-empty]) .hero{width:min(45vw,26rem,63svh)}
+.map:not([data-empty]) .hero h1{font-size:clamp(1.6rem,min(7vw,8.6svh),4.6rem)}
+
+.add,.save,.cancel{padding:.65rem 1rem;border-radius:2rem;border:1px solid #fff9;background:#fff9;color:#49346a;font:600 .95rem/1.2 system-ui,sans-serif;cursor:pointer}
+.add{box-shadow:0 6px 22px #9b78ba22}
+.add:hover,.cancel:hover,.motion:hover{background:#fff}
+.favorite{width:min(100%,10rem);min-width:0;cursor:pointer;color:#49346a;padding:0;overflow:hidden;text-align:center;animation:favorite-float var(--favorite-duration,8s) ease-in-out infinite;animation-delay:var(--favorite-delay,0s)}
+.favorite-title,.favorite-body{position:absolute;z-index:1;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.favorite-title{top:19%;left:18%;right:18%;color:#6d5985;font:500 clamp(.7rem,1.18vw,.9rem)/1.15 system-ui,sans-serif;-webkit-line-clamp:1}
+.favorite-body{top:50%;left:13%;right:13%;transform:translateY(-50%);font:italic 500 clamp(.875rem,1.7vw,1.15rem)/1.2 Georgia,serif;-webkit-line-clamp:3;white-space:pre-line}
+.favorite-body:empty{display:none}
+@keyframes favorite-float{
+  0%,100%{transform:translateY(3px) rotate(-1deg)}
+  48%{transform:translate(var(--favorite-sway,4px),-7px) rotate(1deg)}
+}
+.favorite:hover{border-color:#fff;box-shadow:inset 4px 5px 18px #fff,inset -7px -8px 18px #fffa,0 0 24px #fff}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #765592;outline-offset:3px}
+.motion{position:fixed}
+.editor{width:min(30rem,calc(100% - 2rem));max-height:calc(100% - 2rem);padding:clamp(1.25rem,5vw,2rem);border:1px solid #fff;border-radius:1.75rem;background:linear-gradient(135deg,#fff1fa,#f2edff 64%,#e9faff);color:#49346a;box-shadow:0 15px 70px #5b427744;font:1rem/1.5 system-ui,sans-serif}
+.editor::backdrop{background:#54416d38;backdrop-filter:blur(6px)}
+.editor h2{margin:0 0 1.1rem;font:400 2.5rem/1.1 "Pinyon Script",Georgia,cursive}
+.editor label{display:grid;gap:.3rem;margin-bottom:1rem;font-weight:600}
+.editor input,.editor textarea{width:100%;border:1px solid #9d81ba80;border-radius:.75rem;padding:.65rem .8rem;background:#ffffffc4;color:#30213f;font:inherit;font-weight:400}
+.editor textarea{min-height:7rem;resize:vertical}
+.editor-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:.6rem}
+.save{background:#624481;color:white}
+.feedback{margin:.55rem 0;color:#61334b;font-size:.9rem}
+@media(max-width:540px){
+  .map:not([data-empty]){grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+  .hub{grid-column:1/-1;grid-row:1}
+  .map:not([data-empty]) .hero{width:min(68vw,16rem)}
+  .map:not([data-empty]) .hero h1{font-size:clamp(1.7rem,9.4vw,3.15rem)}
+  .branch{margin-top:.5rem}
+  .favorite{width:min(30vw,7.5rem)}
+  .favorite-body{-webkit-line-clamp:2}
+}
+</style>
+</head>
+<body>
+<main class="sky">
+<div class="clouds" aria-hidden="true"></div>
+<div class="orb drift" aria-hidden="true" style="--size:clamp(3rem,10vw,9rem);--x:12%;--y:22%;--delay:-7s"></div>
+<div class="orb drift" aria-hidden="true" style="--size:clamp(1rem,4vw,3.5rem);--x:74%;--y:19%;--time:8s"></div>
+<div class="orb drift" aria-hidden="true" style="--size:clamp(3rem,13vw,11rem);--x:81%;--y:64%;--delay:-6s;--opacity:.69"></div>
+<div class="orb drift" aria-hidden="true" style="--size:clamp(2rem,6vw,5.4rem);--x:22%;--y:72%;--delay:-4s"></div>
+<div class="orb drift" aria-hidden="true" style="--size:clamp(.8rem,2vw,1.8rem);--x:69%;--y:76%;--time:7s"></div>
+<div class="orb drift" aria-hidden="true" style="--size:clamp(.65rem,1.5vw,1.3rem);--x:33%;--y:14%;--time:7s"></div>
+<div class="spark" aria-hidden="true" style="--size:26px;--x:30%;--y:37%"></div>
+<div class="spark" aria-hidden="true" style="--size:18px;--x:67%;--y:28%;--delay:-4s"></div>
+<div class="spark" aria-hidden="true" style="--size:32px;--x:76%;--y:56%;--delay:-1s"></div>
+<div class="spark" aria-hidden="true" style="--size:17px;--x:37%;--y:76%;--delay:-3s"></div>
+<div class="spark" aria-hidden="true" style="--size:11px;--x:12%;--y:64%"></div>
+<div class="spark" aria-hidden="true" style="--size:13px;--x:89%;--y:36%;--delay:-4s"></div>
+<section class="map" aria-label="My favorite things" data-empty>
+<canvas class="links" aria-hidden="true"></canvas>
+<div class="branch"></div>
+<div class="hub">
+<div class="orb hero"><span class="halo" aria-hidden="true"></span><h1>Rem’s World</h1></div>
+<button class="add" type="button">Add bubble</button>
+</div>
+<div class="branch"></div>
+</section>
+<button class="motion" type="button" hidden>Pause animation</button>
+</main>
+<dialog class="editor" aria-labelledby="editor-title">
+<form>
+<h2 id="editor-title">Add a favorite</h2>
+<label>Title<input name="title" maxlength="60" required autocomplete="off"></label>
+<label>Body<textarea name="body" maxlength="4000"></textarea></label>
+<p class="feedback" role="status"></p>
+<div class="editor-actions">
+<button type="button" class="cancel">Cancel</button>
+<button type="submit" class="save">Save bubble</button>
+</div>
+</form>
+</dialog>
+<script>
+const sky = document.querySelector(".sky");
+const motionButton = document.querySelector(".motion");
+motionButton.hidden = false;
+motionButton.addEventListener("click", () => {
+  const pause = sky.dataset.motion !== "paused";
+  sky.dataset.motion = pause ? "paused" : "playing";
+  motionButton.textContent = pause ? "Play animation" : "Pause animation";
+  queueConnections();
+});
+
+const map = document.querySelector(".map");
+const hero = document.querySelector(".hero");
+const canvas = document.querySelector(".links");
+const branches = Array.from(document.querySelectorAll(".branch"));
+const addButton = document.querySelector(".add");
+const editor = document.querySelector(".editor");
+const form = editor.querySelector("form");
+const title = form.elements.namedItem("title");
+const body = form.elements.namedItem("body");
+const feedback = form.querySelector(".feedback");
+const storageKey = "rems-life:favorites:v1";
+let bubbles = [];
+let editing = null;
+let returnFocus = addButton;
+let available = true;
+let connectionFrame = 0;
+let bubbleButtons = [];
+
+try {
+  const stored = JSON.parse(localStorage.getItem(storageKey) || "[]");
+  if (Array.isArray(stored)) {
+    bubbles = stored.filter(item => typeof item?.title === "string" && typeof item?.body === "string");
+  }
+} catch {
+  available = false;
+}
+
+function queueConnections() {
+  if (!connectionFrame) connectionFrame = requestAnimationFrame(drawConnections);
+}
+
+function drawConnections() {
+  connectionFrame = 0;
+  const rect = map.getBoundingClientRect();
+  const ratio = window.devicePixelRatio || 1;
+  const width = Math.ceil(rect.width * ratio);
+  const height = Math.ceil(rect.height * ratio);
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+  const context = canvas.getContext("2d");
+  if (!context) return;
+
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.clearRect(0, 0, rect.width, rect.height);
+  context.lineWidth = 1.5;
+  context.strokeStyle = "rgba(118, 85, 146, .37)";
+  const center = element => {
+    const box = element.getBoundingClientRect();
+    return [box.left + box.width / 2 - rect.left, box.top + box.height / 2 - rect.top];
+  };
+  const [x, y] = center(hero);
+  bubbleButtons.forEach(bubble => {
+    const [endX, endY] = center(bubble);
+    const distance = Math.hypot(endX - x, endY - y) || 1;
+    const dx = (endX - x) / distance;
+    const dy = (endY - y) / distance;
+    const start = hero.offsetWidth * .49;
+    const end = bubble.offsetWidth * .49;
+    const fromX = x + dx * start;
+    const fromY = y + dy * start;
+    const toX = endX - dx * end;
+    const toY = endY - dy * end;
+    const bendX = fromX + (toX - fromX) * .6;
+    context.beginPath();
+    context.moveTo(fromX, fromY);
+    context.bezierCurveTo(bendX, fromY, bendX, toY, toX, toY);
+    context.stroke();
+  });
+  if (bubbleButtons.length && sky.dataset.motion !== "paused") queueConnections();
+}
+
+function openEditor(index, trigger) {
+  editing = index;
+  returnFocus = trigger;
+  const bubble = index === null ? null : bubbles[index];
+  editor.querySelector("h2").textContent = bubble ? "Edit bubble" : "Add a favorite";
+  title.value = bubble?.title ?? "";
+  body.value = bubble?.body ?? "";
+  feedback.textContent = "";
+  editor.showModal();
+  title.focus();
+}
+
+function renderBubbles() {
+  map.toggleAttribute("data-empty", bubbles.length === 0);
+  branches.forEach(branch => branch.replaceChildren());
+  bubbleButtons = [];
+  bubbles.forEach((bubble, index) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "orb favorite";
+    button.setAttribute("aria-label", bubble.title);
+    button.style.setProperty("--favorite-duration", (7 + index % 5) + "s");
+    button.style.setProperty("--favorite-delay", (-1.7 * (index % 6)) + "s");
+    button.style.setProperty("--favorite-sway", index % 2 ? "-4px" : "4px");
+    const label = document.createElement("span");
+    label.className = "favorite-title";
+    label.textContent = bubble.title;
+    const note = document.createElement("span");
+    note.className = "favorite-body";
+    note.textContent = bubble.body;
+    button.append(label, note);
+    button.addEventListener("click", () => openEditor(index, button));
+    branches[index % branches.length].append(button);
+    bubbleButtons.push(button);
+  });
+  queueConnections();
+}
+
+addButton.addEventListener("click", () => openEditor(null, addButton));
+form.querySelector(".cancel").addEventListener("click", () => editor.close());
+editor.addEventListener("close", () => {
+  (returnFocus.isConnected ? returnFocus : addButton).focus({preventScroll:true});
+});
+
+form.addEventListener("submit", event => {
+  event.preventDefault();
+  const name = title.value.trim();
+  if (!name) {
+    feedback.textContent = "Give your bubble a title.";
+    title.focus();
+    return;
+  }
+
+  const entry = {title:name, body:body.value.trim()};
+  const next = bubbles.slice();
+  if (editing === null) next.push(entry);
+  else next[editing] = entry;
+  try {
+    if (!available) throw new Error("Storage unavailable");
+    localStorage.setItem(storageKey, JSON.stringify(next));
+  } catch {
+    feedback.textContent = "This browser couldn’t save your changes. Your draft is still here.";
+    return;
+  }
+  const savedIndex = editing ?? next.length - 1;
+  bubbles = next;
+  renderBubbles();
+  const branch = branches[savedIndex % branches.length];
+  returnFocus = branch.children[Math.floor(savedIndex / branches.length)] ?? addButton;
+  editor.close();
+});
+
+new ResizeObserver(queueConnections).observe(map);
+renderBubbles();
+</script>
+</body>
+</html>
