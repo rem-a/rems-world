@@ -6,8 +6,8 @@
   const audio = player.querySelector("audio");
   const video = player.querySelector(".music-video");
   const frame = video.querySelector(".music-video-frame");
-  const watchLink = video.querySelector("a");
-  const closeVideo = video.querySelector(".close-video");
+  const watchLink = player.querySelector(".watch-video");
+  const closeVideo = player.querySelector(".close-video");
   const status = player.querySelector("[role=status]");
   const videoIdPattern = /^[A-Za-z0-9_-]{11}$/;
   const youtubeHosts = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com",
@@ -17,6 +17,44 @@
   let saving = false;
   const clearLink = player.querySelector(".clear-media-link");
   const loadLink = form.querySelector("button[type=submit]");
+
+
+  const resizeGrip = player.querySelector(".video-resize");
+  let resizing = null;
+
+  function resizeTo(width) {
+    const parent = player.parentElement;
+    const style = getComputedStyle(parent);
+    const gutter = 2 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const available = parent.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - gutter;
+    const maximum = Math.min(1000, Math.max(1, available));
+    const minimum = Math.min(310, maximum);
+    player.style.setProperty("--video-player-width", Math.round(Math.max(minimum, Math.min(maximum, width))) + "px");
+  }
+
+  resizeGrip.addEventListener("pointerdown", event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    resizing = {id:event.pointerId, startX:event.clientX, width:player.getBoundingClientRect().width};
+    resizeGrip.setPointerCapture(event.pointerId);
+    player.setAttribute("data-resizing", "");
+  });
+  resizeGrip.addEventListener("pointermove", event => {
+    if (resizing?.id !== event.pointerId) return;
+    resizeTo(resizing.width + (event.clientX - resizing.startX) * 2);
+  });
+  function endResize(event) {
+    if (resizing?.id !== event.pointerId) return;
+    resizing = null;
+    player.removeAttribute("data-resizing");
+  }
+  resizeGrip.addEventListener("pointerup", endResize);
+  resizeGrip.addEventListener("pointercancel", endResize);
+  resizeGrip.addEventListener("lostpointercapture", endResize);
+  resizeGrip.addEventListener("keydown", event => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    resizeTo(player.getBoundingClientRect().width + (event.key === "ArrowRight" ? 24 : -24));
+  });
 
   function youtubeId(url) {
     const path = url.pathname.split("/");
@@ -29,7 +67,7 @@
   function removeVideo() {
     frame.replaceChildren();
     watchLink.removeAttribute("href");
-    video.hidden = true;
+    video.hidden = watchLink.hidden = closeVideo.hidden = resizeGrip.hidden = true;
     audio.hidden = false;
     player.removeAttribute("data-video");
   }
@@ -47,7 +85,7 @@
     iframe.referrerPolicy = "strict-origin-when-cross-origin";
     frame.replaceChildren(iframe);
     watchLink.href = "https://www.youtube.com/watch?v=" + id;
-    video.hidden = false;
+    video.hidden = watchLink.hidden = closeVideo.hidden = resizeGrip.hidden = false;
     player.setAttribute("data-video", "");
     status.textContent = "";
 
