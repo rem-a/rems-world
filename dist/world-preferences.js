@@ -19,6 +19,9 @@ const worldPreferences = (() => {
   let pending = Promise.resolve();
 
   function notify() {
+    if (state === "ready" || state === "failed" || state === "signed-out") {
+      document.documentElement.dataset.preferencesBoot = state === "failed" ? "failed" : "ready";
+    }
     for (const listener of listeners) listener(values, state);
   }
 
@@ -101,7 +104,10 @@ const worldPreferences = (() => {
 
   if (client) {
     client.auth.onAuthStateChange((_event, session) => {
-      setTimeout(() => setOwner(session?.user.id ?? null), 0);
+      setTimeout(() => {
+        if (!session) document.documentElement.dataset.preferencesBoot = "ready";
+        setOwner(session?.user.id ?? null);
+      }, 0);
     });
   }
 

@@ -273,9 +273,27 @@ button:disabled{opacity:.6;cursor:wait}
   .sky-header .world-cards{display:none;grid-column:1/-1;width:min(100%,26rem);grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
   .sky-header .profile-toggle[aria-expanded="true"] + .world-cards{display:grid}
 }
+.world-loader{position:fixed;inset:0;z-index:20;display:grid;place-content:center;justify-items:center;gap:1rem;padding:1.5rem;text-align:center;color:#49346a;background:radial-gradient(ellipse at 19% 27%,#ffe3f0,transparent 54%),radial-gradient(ellipse at 86% 34%,#d8f6fa,transparent 52%),linear-gradient(150deg,#ede0fa,#efe8ff 60%,#f8dfee)}
+.loader-orbit{position:relative;width:9.5rem;height:7.8rem}
+.loader-orbit .orb{position:absolute;left:1.5rem;top:.5rem;width:6.5rem;animation:loader-bob 2.4s ease-in-out infinite}
+.loader-orbit .orb:nth-child(2){width:1.6rem;left:auto;right:.25rem;top:1rem;animation-delay:-.8s}
+.loader-orbit .orb:last-child{width:1rem;left:.1rem;top:5.4rem;animation-delay:-1.5s}
+.loader-orbit::after{content:"";position:absolute;right:.5rem;top:5.15rem;width:1.2rem;aspect-ratio:1;background:white;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);animation:loader-twinkle 1.8s ease-in-out infinite alternate}
+.loader-status{margin:0;max-width:25rem;font:400 clamp(1.85rem,6vw,2.45rem)/1.1 "Pinyon Script",Georgia,serif}
+.world-loader[data-error] .loader-status{font:500 1rem/1.5 system-ui,sans-serif}
+.world-loader[data-error] .orb,.world-loader[data-error] .loader-orbit::after{animation-play-state:paused}
+@keyframes loader-bob{0%,100%{transform:translateY(3px) rotate(-3deg)}50%{transform:translateY(-11px) rotate(3deg)}}
+@keyframes loader-twinkle{from{opacity:.3;transform:scale(.75)}to{opacity:1;transform:scale(1.2)}}
+@media(prefers-reduced-motion:reduce){.world-loader .orb,.world-loader .loader-orbit::after{animation:none}}
 </style>
 </head>
 <body>
+<div class="world-loader">
+<div class="loader-orbit" aria-hidden="true"><span class="orb"></span><span class="orb"></span><span class="orb"></span></div>
+<p class="loader-status" role="status">Opening your world…</p>
+<button class="add loader-retry" type="button" hidden>Try again</button>
+</div>
+<noscript><style>.world-loader{display:none}</style><p>Turn on JavaScript to open Rem’s World.</p></noscript>
 <main class="sky">
 <header class="sky-header">
 <button type="button" class="add profile-toggle" aria-expanded="false" aria-controls="world-cards">Profile</button>
@@ -548,8 +566,10 @@ async function setUser(userId) {
     cloudStatus.textContent = "";
     renderBubbles();
     setControls();
+    document.documentElement.dataset.bubblesBoot = "ready";
   } catch {
     if (activeUser === userId) cloudStatus.textContent = "Couldn’t load your bubbles. Check your connection and reload.";
+    if (activeUser === userId) document.documentElement.dataset.bubblesBoot = "failed";
   }
 }
 
@@ -1274,10 +1294,14 @@ form.addEventListener("submit", async event => {
 
 if (client) {
   client.auth.onAuthStateChange((_event, session) => {
-    setTimeout(() => setUser(session?.user.id ?? null), 0);
+    setTimeout(() => {
+      if (!session) document.documentElement.dataset.bubblesBoot = "ready";
+      setUser(session?.user.id ?? null);
+    }, 0);
   });
 } else {
   accountButton.disabled = true;
+  document.documentElement.dataset.bubblesBoot = "failed";
   cloudStatus.textContent = "Couldn’t connect to Supabase. Reload to try again.";
 }
 
@@ -1477,5 +1501,6 @@ renderBubbles();
 <script src="world-preferences.js" defer></script>
 <script src="center-settings.js" defer></script>
 <script src="music-player.js" defer></script>
+<script src="world-loader.js" defer></script>
 </body>
 </html>
