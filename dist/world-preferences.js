@@ -5,9 +5,10 @@ const worldPreferences = (() => {
     about_me:document.querySelector(".about-text").textContent,
     media_url:null,
     video_offset:0,
-    video_width:null
+    video_width:null,
+    currently_reading_id:null
   };
-  const fields = "world_title,about_me,media_url,video_offset,video_width";
+  const fields = "world_title,about_me,media_url,video_offset,video_width,currently_reading_id";
   const migrationKey = "rems-world:appearance-migrated:v1";
   const listeners = new Set();
   let owner = null;

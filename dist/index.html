@@ -219,15 +219,37 @@ button:disabled{opacity:.6;cursor:wait}
 .video-move::after{content:"";width:.78rem;height:.58rem;background:radial-gradient(circle,#74578f 1px,transparent 1.5px) 0 0 / .25rem .29rem}
 .music-player[data-moving]{user-select:none;cursor:ew-resize}
 .music-player[data-moving] iframe{pointer-events:none}
+
+.world-cards{display:grid;gap:.55rem}
+.reading-book{display:flex;align-items:center;gap:.55rem;width:100%;text-align:left;padding:.52rem .6rem;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.reading-book:hover{background:#fffc}
+.reading-book img{width:2.55rem;height:3.3rem;object-fit:cover;border-radius:.19rem;box-shadow:1px 2px 4px #54396a38}
+.reading-label{display:grid;gap:.12rem;min-width:0;overflow-wrap:anywhere}
+.reading-title{font:600 .82rem/1.24 system-ui,sans-serif}
+.reading-author{color:#6a537f;font:.74rem/1.25 system-ui,sans-serif}
+.editor .reading-field{display:flex;align-items:center;gap:.55rem}
+.editor .reading-field input{width:auto;accent-color:#765592}
+.book-lookup{margin:0 0 .8rem}
+.book-result small{display:block;color:#695483;font-size:.8rem}
 </style>
 </head>
 <body>
 <main class="sky">
 <header class="sky-header">
+<div class="world-cards">
 <aside class="about-card" aria-labelledby="about-heading">
 <h2 id="about-heading" class="about-bar">About me <span class="about-star" aria-hidden="true">✦</span></h2>
 <p class="about-text">A little corner for my favorite things.</p>
 </aside>
+<aside class="about-card reading-card" aria-labelledby="reading-heading">
+<h2 id="reading-heading" class="about-bar">Currently reading <span class="about-star" aria-hidden="true">✦</span></h2>
+<p class="about-text reading-empty">No book selected.</p>
+<button class="reading-book" type="button" hidden>
+<img alt="" hidden>
+<span class="reading-label"><span class="reading-title"></span><span class="reading-author" hidden></span></span>
+</button>
+</aside>
+</div>
 <div class="site-tools" role="group" aria-label="Site controls">
 <button class="open-settings" type="button">Settings</button>
 <button class="add account" type="button">Sign in</button>
@@ -307,6 +329,18 @@ button:disabled{opacity:.6;cursor:wait}
 This product uses the TMDB API but is not endorsed or certified by TMDB.
 </details>
 </details>
+<details class="book-lookup">
+<summary>Search books</summary>
+<label for="book-query">Book title, author, or ISBN</label>
+<div class="movie-query-row">
+<input id="book-query" type="search" maxlength="200" autocomplete="off">
+<button type="button" class="add book-search">Search</button>
+</div>
+<p class="feedback book-status" role="status"></p>
+<div class="movie-results book-results" aria-label="Book results"></div>
+</details>
+<label class="book-author-field" hidden>Author<input name="bookAuthor" maxlength="120"></label>
+<label class="reading-field"><input name="currentlyReading" type="checkbox"> Currently reading</label>
 <label class="note-field">Body<textarea name="body" maxlength="4000"></textarea></label>
 <label class="photo-input">Image<input name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp"></label>
 <img class="photo-preview" alt="Bubble image preview" hidden>
@@ -398,12 +432,13 @@ function setControls() {
   importButton.hidden = !cloudReady;
   importLocal.hidden = !cloudReady || !readLocalBubbles()?.length;
   accountButton.textContent = activeUser ? "Sign out" : "Sign in";
+  renderReading();
 }
 
 async function loadBubbles(userId) {
   const saved = [];
   for (let offset = 0; ; offset += 100) {
-    const {data, error} = await client.from("bubbles").select("id,title,body,image_data,parent_id,is_group,position_x,position_y")
+    const {data, error} = await client.from("bubbles").select("id,title,body,image_data,parent_id,is_group,position_x,position_y,book_author")
       .eq("user_id", userId).order("created_at").order("id").range(offset, offset + 99);
     if (error) throw error;
     saved.push(...data);
@@ -525,7 +560,7 @@ async function importBubbles(entries) {
       const hex = Array.from(bytes, x => x.toString(16).padStart(2, "0")).join("");
       const id = hex.replace(/^(........)(....)(....)(....)(............)$/, (_all, a, b, c, d, e) => [a,b,c,d,e].join("-"));
       return {entry, row:{id, user_id:userId, title, body, image_data:image_data ?? null,
-        is_group:!!entry.is_group, parent_id:null, position_x:validPosition(entry.position_x), position_y:validPosition(entry.position_y), created_at:new Date(importTime + index).toISOString()}};
+        is_group:!!entry.is_group, parent_id:null, book_author:typeof entry.book_author === "string" ? entry.book_author.slice(0,120) : null, position_x:validPosition(entry.position_x), position_y:validPosition(entry.position_y), created_at:new Date(importTime + index).toISOString()}};
     }));
     const ids = new Map(records.map(({entry, row}) => [entry.id, row.id]));
     const levels = new Map();
@@ -665,6 +700,7 @@ function updateGroupEditor() {
   noteField.hidden = group || !!photoData;
   form.querySelector(".photo-input").hidden = group;
   movieLookup.hidden = group;
+  updateBookEditor();
   photoPreview.hidden = photoClear.hidden = group || !photoData;
 }
 
@@ -697,15 +733,15 @@ function resetMovieLookup() {
   movieResults.replaceChildren();
 }
 
-async function movieRequest(params) {
+async function catalogRequest(params, endpoint = "movies") {
   const {data, error} = await client.auth.getSession();
-  if (error || !data.session) throw new Error("Sign in again to search movies.");
-  const response = await fetch("/api/movies?" + new URLSearchParams(params), {
+  if (error || !data.session) throw new Error("Sign in again to search the catalog.");
+  const response = await fetch("/api/" + endpoint + "?" + new URLSearchParams(params), {
     headers:{Authorization:"Bearer " + data.session.access_token}
   });
   if (!response.ok) {
     const message = await response.json().catch(() => null);
-    throw new Error(message?.error ?? "Movie search is unavailable. Check your Vercel deployment.");
+    throw new Error(message?.error ?? "Search is unavailable. Check your Vercel deployment.");
   }
   return response;
 }
@@ -718,7 +754,7 @@ async function chooseMovie(movie) {
   const name = (movie.title + (movie.year ? " (" + movie.year + ")" : "")).slice(0, 60);
   try {
     const photo = movie.poster
-      ? await preparePhoto(await (await movieRequest({poster:movie.poster})).blob())
+      ? await preparePhoto(await (await catalogRequest({poster:movie.poster})).blob())
       : null;
     if (photoRevision !== revision || !editor.open) return;
     title.value = name;
@@ -752,7 +788,7 @@ async function searchMovies() {
   movieStatus.textContent = "Searching…";
   movieResults.replaceChildren();
   try {
-    const {movies} = await (await movieRequest({q:query})).json();
+    const {movies} = await (await catalogRequest({q:query})).json();
     if (movieRevision !== revision || !editor.open) return;
     movieStatus.textContent = movies.length ? "Choose a movie." : "No movies found.";
     for (const movie of movies) {
@@ -782,6 +818,154 @@ movieQuery.addEventListener("keydown", event => {
   if (event.key === "Enter" && !event.isComposing) {
     event.preventDefault();
     searchMovies();
+  }
+});
+
+
+const bookLookup = form.querySelector(".book-lookup");
+const bookQuery = bookLookup.querySelector("input");
+const bookSearch = bookLookup.querySelector(".book-search");
+const bookResults = bookLookup.querySelector(".book-results");
+const bookStatus = bookLookup.querySelector(".book-status");
+const bookAuthor = form.elements.namedItem("bookAuthor");
+const bookAuthorField = form.querySelector(".book-author-field");
+const readingToggle = form.elements.namedItem("currentlyReading");
+const readingField = form.querySelector(".reading-field");
+const readingButton = document.querySelector(".reading-book");
+const readingEmpty = document.querySelector(".reading-empty");
+const readingCover = readingButton.querySelector("img");
+const readingTitle = readingButton.querySelector(".reading-title");
+const readingAuthor = readingButton.querySelector(".reading-author");
+let readingId = null;
+let bookRevision = 0;
+
+function updateBookEditor() {
+  bookLookup.hidden = readingField.hidden = groupToggle.checked;
+  bookAuthorField.hidden = groupToggle.checked || (!readingToggle.checked && !bookAuthor.value);
+}
+readingToggle.addEventListener("change", updateBookEditor);
+
+function resetBookEditor(bubble) {
+  bookRevision++;
+  bookLookup.open = false;
+  bookQuery.value = "";
+  bookSearch.disabled = false;
+  bookStatus.textContent = "";
+  bookResults.replaceChildren();
+  bookAuthor.value = bubble?.book_author ?? "";
+  readingToggle.checked = !!bubble && bubble.id === readingId;
+  updateBookEditor();
+}
+
+function renderReading() {
+  const current = bubbles.find(bubble => bubble.id === readingId && !bubble.is_group);
+  readingButton.hidden = !cloudReady;
+  readingEmpty.hidden = cloudReady;
+  readingTitle.textContent = current?.title ?? "Choose a book";
+  readingAuthor.textContent = current?.book_author ?? "";
+  readingAuthor.hidden = !current?.book_author;
+  const cover = current?.image_data;
+  readingCover.hidden = !validPhoto(cover);
+  if (readingCover.hidden) readingCover.removeAttribute("src");
+  else if (readingCover.getAttribute("src") !== cover) readingCover.src = cover;
+}
+
+readingButton.addEventListener("click", () => {
+  if (!cloudReady) return;
+  const index = bubbles.findIndex(bubble => bubble.id === readingId && !bubble.is_group);
+  openEditor(index >= 0 ? index : null, readingButton);
+  if (index < 0) {
+    bookLookup.open = true;
+    readingToggle.checked = true;
+    updateBookEditor();
+    bookQuery.focus();
+  }
+});
+
+document.addEventListener("DOMContentLoaded", () => {
+  worldPreferences.subscribe((values, state) => {
+    readingId = state === "ready" ? values.currently_reading_id : null;
+    renderReading();
+  });
+});
+
+async function chooseBook(book) {
+  if (editorSave.disabled || groupToggle.checked) return;
+  const revision = ++photoRevision;
+  editorSave.disabled = true;
+  bookStatus.textContent = book.cover ? "Preparing cover…" : "";
+  let photo = null;
+  let coverFailed = false;
+  try {
+    if (book.cover) photo = await preparePhoto(await (await catalogRequest({cover:book.cover}, "books")).blob());
+  } catch {
+    coverFailed = true;
+  } finally {
+    if (photoRevision === revision) editorSave.disabled = false;
+  }
+  if (photoRevision !== revision || !editor.open || groupToggle.checked) return;
+  title.value = book.title.slice(0, 60);
+  bookAuthor.value = book.author.slice(0, 120);
+  if (editing === null) readingToggle.checked = true;
+  setPhoto(photo);
+  updateBookEditor();
+  bookLookup.open = false;
+  feedback.textContent = coverFailed ? "The cover couldn’t load. You can still save the book."
+    : photo ? "Book and cover added. Save bubble to keep it." : "Book added. This result has no cover.";
+  title.focus();
+}
+
+async function searchBooks() {
+  if (editorSave.disabled || bookSearch.disabled || groupToggle.checked) return;
+  const query = bookQuery.value.trim();
+  if (!query) {
+    bookStatus.textContent = "Enter a title, author, or ISBN.";
+    bookQuery.focus();
+    return;
+  }
+  const revision = ++bookRevision;
+  bookSearch.disabled = true;
+  bookStatus.textContent = "Searching Open Library…";
+  bookResults.replaceChildren();
+  try {
+    const {books} = await (await catalogRequest({q:query}, "books")).json();
+    if (bookRevision !== revision || !editor.open) return;
+    bookStatus.textContent = books.length ? "Choose a book." : "No books found.";
+    for (const book of books) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "movie-result book-result";
+      if (book.cover) {
+        const image = document.createElement("img");
+        image.src = "https://covers.openlibrary.org/b/id/" + book.cover + "-S.jpg?default=false";
+        image.alt = "";
+        image.loading = "lazy";
+        button.append(image);
+      }
+      const label = document.createElement("span");
+      label.textContent = book.title;
+      const description = [book.author, book.year].filter(Boolean).join(" · ");
+      if (description) {
+        const detail = document.createElement("small");
+        detail.textContent = description;
+        label.append(detail);
+      }
+      button.append(label);
+      button.addEventListener("click", () => chooseBook(book));
+      bookResults.append(button);
+    }
+  } catch (error) {
+    if (bookRevision === revision) bookStatus.textContent = error.message;
+  } finally {
+    if (bookRevision === revision) bookSearch.disabled = false;
+  }
+}
+
+bookSearch.addEventListener("click", searchBooks);
+bookQuery.addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.isComposing) {
+    event.preventDefault();
+    searchBooks();
   }
 });
 
@@ -844,6 +1028,7 @@ function openEditor(index, trigger) {
   groupToggle.checked = !!bubble?.is_group;
   groupToggle.disabled = !!bubble?.is_group;
   resetMovieLookup();
+  resetBookEditor(bubble);
   setPhoto(bubble?.image_data);
   feedback.textContent = "";
   editor.showModal();
@@ -917,6 +1102,7 @@ function renderBubbles() {
     bubbleButtons.push(button);
   });
   applyBubblePositions();
+  renderReading();
 }
 
 addButton.addEventListener("click", () => openEditor(null, addButton));
@@ -948,8 +1134,11 @@ form.addEventListener("submit", async event => {
     title:name, is_group:group,
     parent_id:existing ? existing.parent_id ?? null : currentParent,
     body:group || photoData ? "" : body.value.trim(),
-    image_data:group ? null : photoData
+    image_data:group ? null : photoData,
+    book_author:group ? null : bookAuthor.value.trim() || null
   };
+  const updateReading = !group && readingToggle.checked;
+  const clearReading = !!existing && existing.id === readingId && !updateReading;
   saveButton.disabled = true;
   feedback.textContent = "Saving…";
   try {
@@ -957,13 +1146,21 @@ form.addEventListener("submit", async event => {
     const request = id
       ? table.update(entry).eq("id", id).eq("user_id", userId)
       : table.insert({...entry, user_id:userId});
-    const {data, error} = await request.select("id,title,body,image_data,parent_id,is_group,position_x,position_y").single();
+    const {data, error} = await request.select("id,title,body,image_data,parent_id,is_group,position_x,position_y,book_author").single();
     if (error) throw error;
     if (activeUser !== userId) return;
     const index = id ? bubbles.findIndex(bubble => bubble.id === id) : bubbles.length;
     if (index < 0) return;
     bubbles[index] = data;
     renderBubbles();
+    if (updateReading || clearReading) {
+      try {
+        await worldPreferences.save({currently_reading_id:updateReading ? data.id : null});
+      } catch {
+        if (activeUser === userId) cloudStatus.textContent = "Bubble saved, but Currently reading couldn’t update. Open the bubble to retry.";
+      }
+    }
+    if (activeUser !== userId) return;
     returnFocus = bubbleButtons.find(button => button.dataset.bubbleId === data.id) ?? editGroupButton;
     editor.close();
   } catch {
