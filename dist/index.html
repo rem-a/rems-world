@@ -487,6 +487,15 @@ button:disabled{opacity:.6;cursor:wait}
 [data-theme="dark"] .bubble-editor .photo-input{background:#42335e}
 [data-theme="dark"] .bubble-editor .photo-clear{color:#ffcddd}
 
+
+.map-frame{width:min(100%,76rem);position:relative}
+.map-frame>.map{width:100%}
+.map-frame[data-fit]{height:var(--fit-height)}
+.map-frame[data-fit]>.map{position:absolute;inset:0 auto auto 0;transform-origin:top left;transform:translate(var(--fit-left),var(--fit-top)) scale(var(--fit-scale))}
+@media(min-width:851px){.map-frame{width:min(76rem,calc(100% - var(--side-rail) - var(--side-rail) - var(--side-clearance) - var(--side-clearance)))}.map-frame>.map{width:100%}}
+.site-tools .fit-view[aria-pressed="true"]{color:#634384;background:#ffffff85}
+[data-theme="dark"] .site-tools .fit-view[aria-pressed="true"]{color:#fff1ff;background:#674f8d}
+
 </style>
 </head>
 <body>
@@ -517,6 +526,8 @@ button:disabled{opacity:.6;cursor:wait}
 <nav class="breadcrumb" aria-label="Bubble path"><ol></ol></nav>
 <div class="site-tools" role="group" aria-label="Site controls">
 <button class="open-settings" type="button">Settings</button>
+<button class="add fit-view" type="button" aria-pressed="false" hidden>Fit view</button>
+<button class="add arrange-view" type="button" hidden>Auto-arrange</button>
 <button class="add account" type="button">Sign in</button>
 <button class="motion" type="button" aria-label="Pause animation" title="Pause animation" hidden></button>
 </div>
@@ -535,6 +546,7 @@ button:disabled{opacity:.6;cursor:wait}
 <div class="spark" aria-hidden="true" style="--size:17px;--x:37%;--y:76%;--delay:-3s"></div>
 <div class="spark" aria-hidden="true" style="--size:11px;--x:12%;--y:64%"></div>
 <div class="spark" aria-hidden="true" style="--size:13px;--x:89%;--y:36%;--delay:-4s"></div>
+<div class="map-frame">
 <section class="map" aria-label="My favorite things" data-empty>
 <canvas class="links" aria-hidden="true"></canvas>
 <div class="branch"></div>
@@ -548,6 +560,7 @@ button:disabled{opacity:.6;cursor:wait}
 </div>
 <div class="branch"></div>
 </section>
+</div>
 
 <div class="add-dock">
 <button class="add add-bubble" type="button" aria-label="Add bubble" title="Add bubble" hidden><span class="add-bubble-mark" aria-hidden="true"></span></button>
@@ -1399,8 +1412,8 @@ function drawConnections() {
     const distance = Math.hypot(endX - x, endY - y) || 1;
     const dx = (endX - x) / distance;
     const dy = (endY - y) / distance;
-    const start = hero.offsetWidth * .49;
-    const end = bubble.offsetWidth * .49;
+    const start = hero.offsetWidth * fitScale * .49;
+    const end = bubble.offsetWidth * fitScale * .49;
     const fromX = x + dx * start;
     const fromY = y + dy * start;
     const toX = endX - dx * end;
@@ -1566,6 +1579,9 @@ function renderBubbles() {
   });
   applyBubblePositions();
   renderReading();
+  fitButton.hidden = !cloudReady || (!children.length && !fitted);
+  arrangeButton.hidden = !cloudReady || children.length < 2;
+  if (fitted) queueFit();
 }
 
 addButton.addEventListener("click", () => openEditor(null, addButton));
@@ -1670,8 +1686,8 @@ function placement(button, x, y, rect = map.getBoundingClientRect()) {
     left += el.offsetLeft;
     top += el.offsetTop;
   }
-  button.style.setProperty("--drag-x", (x * Math.max(0, rect.width - width) - left) + "px");
-  button.style.setProperty("--drag-y", (y * Math.max(0, rect.height - height) - top) + "px");
+  button.style.setProperty("--drag-x", (x * Math.max(0, rect.width / fitScale - width) - left) + "px");
+  button.style.setProperty("--drag-y", (y * Math.max(0, rect.height / fitScale - height) - top) + "px");
 }
 
 function applyBubblePositions() {
@@ -1720,8 +1736,8 @@ window.addEventListener("pointermove", event => {
   }
   const rect = map.getBoundingClientRect();
   const fraction = (value, size) => Math.max(0, Math.min(1, value / Math.max(1, size)));
-  drag.x = fraction(event.clientX - drag.offsetX - rect.left, rect.width - drag.button.offsetWidth);
-  drag.y = fraction(event.clientY - drag.offsetY - rect.top, rect.height - drag.button.offsetHeight);
+  drag.x = fraction((event.clientX - drag.offsetX - rect.left) / fitScale, rect.width / fitScale - drag.button.offsetWidth);
+  drag.y = fraction((event.clientY - drag.offsetY - rect.top) / fitScale, rect.height / fitScale - drag.button.offsetHeight);
   placement(drag.button, drag.x, drag.y, rect);
   const target = getDropTarget(event.clientX, event.clientY, drag.button);
   if (target !== drag.target) {
@@ -1985,6 +2001,152 @@ deleteConfirm.addEventListener("click", async () => {
     if (activeUser === userId) deleteFeedback.textContent = "Couldn’t delete the bubble. Try again.";
   } finally {
     movingBubble = deleteConfirm.disabled = deleteCancel.disabled = deleteOptions.disabled = false;
+  }
+});
+
+
+const mapFrame = document.querySelector(".map-frame");
+const fitButton = document.querySelector(".fit-view");
+const arrangeButton = document.querySelector(".arrange-view");
+let fitted = false;
+let fitScale = 1;
+let fitFrame = 0;
+
+function queueFit() {
+  if (fitFrame) return;
+  fitFrame = requestAnimationFrame(() => {
+    fitFrame = 0;
+    updateFit();
+  });
+}
+
+function updateFit() {
+  if (!fitted) return;
+  const mapRect = map.getBoundingClientRect();
+  const items = [hero, ...bubbleButtons];
+  const groupTools = map.querySelector(".hub-top");
+  if (groupTools?.offsetHeight) items.push(groupTools);
+  const bounds = items.map(item => item.getBoundingClientRect());
+  const margin = 30;
+  const left = (Math.min(...bounds.map(box => box.left)) - mapRect.left) / fitScale - margin;
+  const top = (Math.min(...bounds.map(box => box.top)) - mapRect.top) / fitScale - margin;
+  const width = (Math.max(...bounds.map(box => box.right)) - mapRect.left) / fitScale + margin - left;
+  const height = (Math.max(...bounds.map(box => box.bottom)) - mapRect.top) / fitScale + margin - top;
+  const availableHeight = Math.max(170, window.innerHeight - (window.innerWidth > 850 ? 165 : 175));
+  fitScale = Math.min(1, mapFrame.clientWidth / Math.max(1, width), availableHeight / Math.max(1, height));
+  mapFrame.style.setProperty("--fit-height", Math.ceil(height * fitScale) + "px");
+  mapFrame.style.setProperty("--fit-left", ((mapFrame.clientWidth - width * fitScale) / 2 - left * fitScale) + "px");
+  mapFrame.style.setProperty("--fit-top", (-top * fitScale) + "px");
+  mapFrame.style.setProperty("--fit-scale", fitScale);
+  mapFrame.toggleAttribute("data-fit", true);
+  queueConnections();
+  window.dispatchEvent(new Event("world-player-layout"));
+}
+
+function setFit(value) {
+  fitted = value;
+  fitButton.setAttribute("aria-pressed", String(value));
+  fitButton.textContent = value ? "Actual size" : "Fit view";
+  if (value) updateFit();
+  else {
+    mapFrame.removeAttribute("data-fit");
+    fitScale = 1;
+    queueConnections();
+    window.dispatchEvent(new Event("world-player-layout"));
+  }
+  if (mapFrame.getBoundingClientRect().top < 0 || window.innerWidth <= 850) {
+    mapFrame.scrollIntoView({block:"center"});
+  }
+}
+
+fitButton.addEventListener("click", () => setFit(!fitted));
+window.addEventListener("resize", queueFit);
+new ResizeObserver(queueFit).observe(map);
+
+function arrangementPositions() {
+  const rect = map.getBoundingClientRect();
+  const width = rect.width / fitScale;
+  const height = rect.height / fitScale;
+  const heroRect = hero.getBoundingClientRect();
+  const centerX = (heroRect.left + heroRect.width / 2 - rect.left) / fitScale;
+  const centerY = (heroRect.top + heroRect.height / 2 - rect.top) / fitScale;
+  const sizes = bubbleButtons.map(button => ({w:button.offsetWidth,h:button.offsetHeight}));
+  const maxWidth = Math.max(...sizes.map(size => size.w));
+  const maxHeight = Math.max(...sizes.map(size => size.h));
+  const radius = Math.max(maxWidth, maxHeight) / 2;
+  const halo = hero.offsetWidth / 2 + radius + 24;
+  const tools = map.querySelector(".hub-top");
+  const toolsRect = tools?.offsetHeight ? tools.getBoundingClientRect() : null;
+  const gap = 2 * radius + 18;
+  let best = [];
+
+  for (const phaseX of [0, .5]) {
+    for (const phaseY of [0, .5]) {
+      const slots = [];
+      const startX = centerX + phaseX * gap;
+      const startY = centerY + phaseY * gap;
+      for (let x = startX + Math.ceil((radius - startX) / gap) * gap; x <= width - radius; x += gap) {
+        for (let y = startY + Math.ceil((radius - startY) / gap) * gap; y <= height - radius; y += gap) {
+          const distance = Math.hypot(x - centerX, y - centerY);
+          if (distance < halo) continue;
+          if (toolsRect && rect.left + (x + radius) * fitScale > toolsRect.left &&
+              rect.left + (x - radius) * fitScale < toolsRect.right &&
+              rect.top + (y + radius) * fitScale > toolsRect.top &&
+              rect.top + (y - radius) * fitScale < toolsRect.bottom) continue;
+          slots.push({x,y,distance});
+        }
+      }
+      slots.sort((a,b) => a.distance - b.distance || a.y - b.y || a.x - b.x);
+      if (slots.length >= bubbleButtons.length) {
+        const near = slots.slice(0, bubbleButtons.length);
+        const total = near.reduce((sum, slot) => sum + slot.distance, 0);
+        if (!best.length || total < best.reduce((sum, slot) => sum + slot.distance, 0)) best = near;
+      }
+    }
+  }
+
+  if (best.length !== bubbleButtons.length) return null;
+  return best.map((slot,index) => ({
+    id:bubbleButtons[index].dataset.bubbleId,
+    x:(slot.x - sizes[index].w / 2) / Math.max(1, width - sizes[index].w),
+    y:(slot.y - sizes[index].h / 2) / Math.max(1, height - sizes[index].h)
+  }));
+}
+
+arrangeButton.addEventListener("click", async () => {
+  if (!cloudReady || movingBubble || importing || drag || bubbleButtons.length < 2) return;
+  if (bubbleButtons.length > 500) {
+    cloudStatus.textContent = "Auto-arrange supports up to 500 bubbles at once.";
+    return;
+  }
+  const positions = arrangementPositions();
+  if (!positions) {
+    cloudStatus.textContent = "There isn’t room to auto-arrange this group at this screen width.";
+    return;
+  }
+  if (!window.confirm("Replace the saved bubble positions in this group?")) return;
+  const userId = activeUser;
+  const parentId = currentParent;
+  movingBubble = arrangeButton.disabled = true;
+  cloudStatus.textContent = "Arranging bubbles…";
+  try {
+    const {error} = await client.rpc("arrange_bubble_layout", {scope_parent:parentId, positions});
+    if (error) throw error;
+    if (activeUser !== userId) return;
+    const byId = new Map(positions.map(position => [position.id, position]));
+    for (const bubble of bubbles) {
+      const point = byId.get(bubble.id);
+      if (!point) continue;
+      bubble.position_x = point.x;
+      bubble.position_y = point.y;
+    }
+    applyBubblePositions();
+    if (currentParent === parentId) setFit(true);
+    cloudStatus.textContent = "Bubble layout saved.";
+  } catch {
+    if (activeUser === userId) cloudStatus.textContent = "Couldn’t save the arrangement. Your positions are unchanged.";
+  } finally {
+    movingBubble = arrangeButton.disabled = false;
   }
 });
 
