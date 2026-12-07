@@ -6,6 +6,7 @@ const worldPreferences = (() => {
     media_url:null
   };
   const fields = "world_title,about_me,media_url";
+  const migrationKey = "rems-world:appearance-migrated:v1";
   const listeners = new Set();
   let owner = null;
   let loadRevision = 0;
@@ -19,6 +20,7 @@ const worldPreferences = (() => {
 
   function previousSettings() {
     try {
+      if (localStorage.getItem(migrationKey)) return null;
       const appearance = JSON.parse(localStorage.getItem("rems-world:appearance:v1") ?? "null");
       const title = appearance?.title ?? localStorage.getItem("rems-world:center-title:v1");
       const about = appearance?.about;
@@ -58,6 +60,9 @@ const worldPreferences = (() => {
         );
         if (error) throw error;
         result = await read(userId);
+        if (result && revision === loadRevision) {
+          try { localStorage.setItem(migrationKey, "yes"); } catch {}
+        }
       }
       if (revision !== loadRevision) return;
       values = result ?? defaults;

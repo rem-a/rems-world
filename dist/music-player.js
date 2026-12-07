@@ -62,7 +62,18 @@
       audio.load();
       return;
     }
-    const url = new URL(link);
+    let url;
+    try {
+      url = new URL(link);
+      if (url.protocol !== "https:" || url.username || url.password) throw new Error("Invalid media URL");
+    } catch {
+      removeVideo();
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+      status.textContent = "The saved link is invalid. Paste another link or clear it.";
+      return;
+    }
     const id = youtubeHosts.has(url.hostname) ? youtubeId(url) : null;
     if (id && videoIdPattern.test(id)) showVideo(id);
     else {
