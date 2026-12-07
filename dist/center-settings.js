@@ -7,14 +7,16 @@
   const form = dialog.querySelector("form");
   const field = form.elements.namedItem("centerTitle");
   const bio = form.elements.namedItem("aboutText");
-  const feedback = form.querySelector(".feedback:not(.backup-feedback)");
+  const feedback = form.querySelector(".settings-feedback");
   const submit = form.querySelector(".save");
   const defaults = worldPreferences.defaults;
-  const darkTheme = form.elements.namedItem("darkTheme");
+  const themeToggle = document.querySelector(".theme-toggle");
+  const profilePickerLabel = form.querySelector(".profile-picker-label");
   const root = document.documentElement;
   const themeColor = document.querySelector('meta[name="theme-color"]');
   let savedTheme = "light";
-  let openedTheme = "light";
+  let themeReady = false;
+  let themePending = false;
   const stamp = document.querySelector(".profile-stamp");
   const stampImage = stamp.querySelector("img");
   const photoInput = form.elements.namedItem("profilePhoto");
@@ -34,6 +36,7 @@
   function showPreview() {
     setPicture(preview, preview, draftPhoto);
     removePhoto.hidden = !draftPhoto;
+    profilePickerLabel.textContent = draftPhoto ? "Replace photo" : "Choose photo";
   }
 
   photoInput.addEventListener("change", async () => {
@@ -68,19 +71,42 @@
     photoInput.focus();
   });
 
-  worldPreferences.subscribe(values => {
+
+  function showTheme(theme) {
+    if (root.dataset.theme !== theme) {
+      root.dataset.theme = theme;
+      themeColor?.setAttribute("content", theme === "dark" ? "#1f1837" : "#ede3fa");
+      queueConnections();
+    }
+    themeToggle.setAttribute("aria-pressed", String(theme === "dark"));
+    themeToggle.title = theme === "dark" ? "Switch to light theme" : "Switch to dark theme";
+  }
+
+  themeToggle.addEventListener("click", async () => {
+    if (!themeReady || themePending) return;
+    const next = savedTheme === "dark" ? "light" : "dark";
+    themePending = themeToggle.disabled = true;
+    showTheme(next);
+    try {
+      await worldPreferences.save({theme:next});
+    } catch (error) {
+      cloudStatus.textContent = error.message;
+    } finally {
+      themePending = themeToggle.disabled = false;
+      showTheme(savedTheme);
+    }
+  });
+
+  worldPreferences.subscribe((values, state) => {
     heading.textContent = values.world_title;
     heading.toggleAttribute("data-custom-title", values.world_title !== defaults.world_title);
     const length = Array.from(values.world_title).length;
     heading.style.setProperty("--title-scale", Math.max(.58, Math.min(1, 15 / length)));
     about.textContent = values.about_me;
-    const nextTheme = values.theme === "dark" ? "dark" : "light";
-    if (savedTheme !== nextTheme) {
-      root.dataset.theme = nextTheme;
-      themeColor?.setAttribute("content", nextTheme === "dark" ? "#1f1837" : "#ede3fa");
-      queueConnections();
-    }
-    savedTheme = nextTheme;
+    savedTheme = values.theme === "dark" ? "dark" : "light";
+    themeReady = state === "ready";
+    themeToggle.hidden = !themeReady;
+    if (!themePending || !themeReady) showTheme(savedTheme);
     savedPhoto = validPhoto(values.profile_image) ? values.profile_image : null;
     setPicture(stamp, stampImage, savedPhoto);
   });
@@ -88,8 +114,6 @@
   trigger.addEventListener("click", () => {
     field.value = heading.textContent;
     bio.value = about.textContent;
-    openedTheme = savedTheme;
-    darkTheme.checked = openedTheme === "dark";
     photoRevision++;
     photoInput.value = "";
     draftPhoto = savedPhoto;
@@ -97,6 +121,7 @@
     showPreview();
     feedback.textContent = "";
     dialog.querySelector(".backup-feedback").textContent = "";
+    dialog.querySelector(".backup-options").open = false;
     dialog.showModal();
     field.select();
   });
@@ -127,8 +152,6 @@
     try {
       const patch = {world_title:title, about_me:aboutValue};
       if (photoChanged) patch.profile_image = draftPhoto;
-      const theme = darkTheme.checked ? "dark" : "light";
-      if (theme !== openedTheme) patch.theme = theme;
       await worldPreferences.save(patch);
       dialog.close();
     } catch (error) {
