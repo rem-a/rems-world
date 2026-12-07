@@ -371,6 +371,24 @@ button:disabled{opacity:.6;cursor:wait}
   .hub-top{position:absolute;bottom:calc(100% + .6rem);left:50%;width:max-content;transform:translateX(-50%)}
 }
 
+
+.hub-top:not(:has(.group-controls button:not([hidden]))){display:none}
+.sky-header .breadcrumb{justify-self:center;align-self:start;max-width:min(100%,28rem);pointer-events:auto}
+@media(min-width:851px){
+  .sky-header{grid-template-columns:var(--side-rail) minmax(0,1fr) var(--side-rail)}
+  .sky-header .world-cards{grid-column:1;grid-row:1}
+  .sky-header .breadcrumb{grid-column:2;grid-row:1}
+  .sky-header .site-tools{grid-column:3;grid-row:1}
+}
+@media(max-width:850px){
+  .sky-header .breadcrumb{grid-column:1/-1;grid-row:2}
+  .sky-header .world-cards{grid-row:3}
+}
+.cloud-status{position:fixed;z-index:8;top:3.4rem;left:50%;transform:translateX(-50%);width:max-content;max-width:min(25rem,calc(100vw - 2rem));padding:.55rem .85rem;border:1px solid #fff9;border-radius:1.2rem;background:#fcf3fdeb;box-shadow:0 5px 24px #65418630;pointer-events:none;overflow-wrap:anywhere}
+.cloud-status:empty{opacity:0}
+[data-theme="dark"] .cloud-status{background:#382a54f5;border-color:#8a71aa;color:var(--night-ink)}
+@media(max-width:850px){.cloud-status{top:5.25rem}}
+
 </style>
 </head>
 <body>
@@ -398,12 +416,14 @@ button:disabled{opacity:.6;cursor:wait}
 </button>
 </aside>
 </div>
+<nav class="breadcrumb" aria-label="Bubble path"><ol></ol></nav>
 <div class="site-tools" role="group" aria-label="Site controls">
 <button class="open-settings" type="button">Settings</button>
 <button class="add account" type="button">Sign in</button>
 <button class="motion" type="button" aria-label="Pause animation" title="Pause animation" hidden></button>
 </div>
 </header>
+<p class="cloud-status" role="status" aria-atomic="true"></p>
 <div class="clouds" aria-hidden="true"></div>
 <div class="orb drift" aria-hidden="true" style="--size:clamp(3rem,10vw,9rem);--x:12%;--y:22%;--delay:-7s"></div>
 <div class="orb drift" aria-hidden="true" style="--size:clamp(1rem,4vw,3.5rem);--x:74%;--y:19%;--time:8s"></div>
@@ -422,7 +442,7 @@ button:disabled{opacity:.6;cursor:wait}
 <div class="branch"></div>
 <div class="hub">
 <div class="hub-top">
-<nav class="breadcrumb" aria-label="Bubble path"><ol></ol></nav>
+
 <div class="group-controls"><button class="add group-back" type="button" hidden>Back</button><button class="add edit-group" type="button" hidden>Edit group</button></div>
 </div>
 <div class="orb hero"><span class="halo" aria-hidden="true"></span><h1 tabindex="-1">Rem’s World</h1><h1 class="group-title" data-custom-title tabindex="-1" hidden></h1></div>
@@ -434,7 +454,7 @@ button:disabled{opacity:.6;cursor:wait}
 
 
 </div>
-<p class="cloud-status" role="status"></p>
+
 </div>
 </div>
 <div class="branch"></div>
@@ -621,6 +641,17 @@ const backupFeedback = backupOptions.querySelector(".backup-feedback");
 const exportCloud = backupOptions.querySelector(".export-cloud");
 const settingsDialog = document.querySelector(".settings-dialog");
 const cloudStatus = document.querySelector(".cloud-status");
+
+let cloudStatusTimer = 0;
+const cloudStatusObserver = new MutationObserver(() => {
+  clearTimeout(cloudStatusTimer);
+  if (!cloudStatus.textContent) return;
+  cloudStatusTimer = setTimeout(() => {
+    cloudStatus.textContent = "";
+  }, 3000);
+});
+cloudStatusObserver.observe(cloudStatus, {childList:true, characterData:true, subtree:true});
+
 const login = document.querySelector(".login");
 const loginForm = login.querySelector("form");
 const loginFeedback = login.querySelector(".feedback");
