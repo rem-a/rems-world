@@ -463,6 +463,7 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 <p class="feedback" role="status"></p>
 <div class="editor-actions">
 <button type="button" class="cancel">Cancel</button>
+<button type="button" class="cancel move-up" hidden>Move up one level</button>
 <button type="submit" class="save">Save bubble</button>
 </div>
 </form>
@@ -573,6 +574,7 @@ const login = document.querySelector(".login");
 const loginForm = login.querySelector("form");
 const loginFeedback = login.querySelector(".feedback");
 const saveButton = form.querySelector(".save");
+const moveUpButton = form.querySelector(".move-up");
 let activeUser = null;
 let cloudReady = false;
 let importing = false;
@@ -1199,6 +1201,7 @@ function openEditor(index, trigger) {
   returnFocus = trigger;
   const bubble = index === null ? null : bubbles[index];
   editor.querySelector("h2").textContent = bubble ? "Edit bubble" : "Add a favorite";
+  moveUpButton.hidden = !bubble?.parent_id;
   title.value = bubble?.title ?? "";
   body.value = bubble?.body ?? "";
   photoRevision++;
@@ -1510,34 +1513,75 @@ async function saveBubblePosition(bubble, x, y) {
 }
 
 
+
 let pendingGroupMove = null;
 
-async function moveIntoGroup(source, target) {
+async function changeBubbleParent(source, parentId, commit) {
   const userId = activeUser;
   const previous = {parent_id:source.parent_id, position_x:source.position_x, position_y:source.position_y};
   pendingGroupMove = source.id;
   movingBubble = true;
-  Object.assign(source, {parent_id:target.id, position_x:null, position_y:null});
+  Object.assign(source, {parent_id:parentId, position_x:null, position_y:null});
   renderBubbles();
-  bubbleButtons.find(button => button.dataset.bubbleId === target.id)?.focus({preventScroll:true});
-  cloudStatus.textContent = "Moving bubble…";
-
   try {
-    const {error} = await client.rpc("group_bubbles", {
-      source_id:source.id, target_id:target.id, group_title:null
-    });
+    const {error} = await commit(previous.parent_id);
     if (error) throw error;
-    if (activeUser === userId) cloudStatus.textContent = "Bubble moved into the group.";
+    return activeUser === userId;
   } catch {
-    if (activeUser !== userId || !bubbles.includes(source)) return;
-    Object.assign(source, previous);
-    renderBubbles();
-    cloudStatus.textContent = "Couldn’t move the bubble. It’s back in its original spot.";
+    if (activeUser === userId && bubbles.includes(source)) {
+      Object.assign(source, previous);
+      renderBubbles();
+      throw new Error("Couldn’t move the bubble. It’s back in its original spot.");
+    }
+    return false;
   } finally {
     pendingGroupMove = null;
     movingBubble = false;
   }
 }
+
+async function moveIntoGroup(source, target) {
+  const operation = changeBubbleParent(source, target.id, () => client.rpc("group_bubbles", {
+    source_id:source.id, target_id:target.id, group_title:null
+  }));
+  bubbleButtons.find(button => button.dataset.bubbleId === target.id)?.focus({preventScroll:true});
+  cloudStatus.textContent = "Moving bubble…";
+  try {
+    if (await operation) cloudStatus.textContent = "Bubble moved into the group.";
+  } catch (error) {
+    cloudStatus.textContent = error.message;
+  }
+}
+
+moveUpButton.addEventListener("click", async () => {
+  if (movingBubble || importing || saveButton.disabled || editing === null) return;
+  const source = bubbles[editing];
+  const group = bubbles.find(bubble => bubble.id === source?.parent_id && bubble.is_group);
+  if (!group) return;
+  const userId = activeUser;
+  const destination = group.parent_id ?? null;
+  const destinationName = bubbles.find(bubble => bubble.id === destination)?.title ?? rootHeading.textContent;
+  const stillEditing = () => editor.open && bubbles[editing]?.id === source.id;
+  moveUpButton.disabled = true;
+  feedback.textContent = "Moving bubble…";
+  try {
+    const moved = await changeBubbleParent(source, destination, oldParent => client.from("bubbles")
+      .update({parent_id:destination, position_x:null, position_y:null})
+      .eq("user_id", userId).eq("id", source.id).eq("parent_id", oldParent).select("id").single());
+    if (!moved) return;
+    const message = "Moved to " + destinationName + ".";
+    if (stillEditing()) {
+      moveUpButton.hidden = !destination;
+      feedback.textContent = message;
+      if (moveUpButton.hidden) saveButton.focus({preventScroll:true});
+    } else cloudStatus.textContent = message;
+  } catch (error) {
+    if (stillEditing()) feedback.textContent = error.message;
+    else cloudStatus.textContent = error.message;
+  } finally {
+    moveUpButton.disabled = false;
+  }
+});
 
 async function groupBubbles(sourceId, targetId, name) {
   const userId = activeUser;
