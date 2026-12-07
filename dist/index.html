@@ -231,6 +231,13 @@ button:disabled{opacity:.6;cursor:wait}
 .editor .reading-field input{width:auto;accent-color:#765592}
 .book-lookup{margin:0 0 .8rem}
 .book-result small{display:block;color:#695483;font-size:.8rem}
+
+.profile-stamp[hidden]{display:none}
+.profile-stamp{display:block;position:relative;width:4.65rem;aspect-ratio:1;margin:.7rem auto .08rem;padding:.37rem;transform:rotate(-6deg);background:#fff8f5;box-shadow:0 2px 6px #795aa33b}
+.profile-stamp::before{content:"";position:absolute;inset:-.15rem;z-index:-1;background:radial-gradient(circle,#fff8f5 67%,transparent 71%) 0 0/.38rem .38rem}
+.profile-stamp img{display:block;width:100%;height:100%;object-fit:cover;border:1px solid #b795c58c}
+.profile-preview{display:block;width:4rem;height:4rem;margin:0 0 .5rem;border-radius:.45rem;object-fit:cover}
+.profile-remove{margin:0 0 .75rem}
 </style>
 </head>
 <body>
@@ -239,6 +246,7 @@ button:disabled{opacity:.6;cursor:wait}
 <div class="world-cards">
 <aside class="about-card" aria-labelledby="about-heading">
 <h2 id="about-heading" class="about-bar">About me <span class="about-star" aria-hidden="true">✦</span></h2>
+<div class="profile-stamp" hidden><img alt="Profile photo"></div>
 <p class="about-text">A little corner for my favorite things.</p>
 </aside>
 <aside class="about-card reading-card" aria-labelledby="reading-heading">
@@ -1376,6 +1384,9 @@ renderBubbles();
 <h2 id="settings-title">Settings</h2>
 <label>Center bubble title<input name="centerTitle" maxlength="40" required></label>
 <label>About me<textarea name="aboutText" maxlength="180"></textarea></label>
+<label>Profile photo<input name="profilePhoto" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp"></label>
+<img class="profile-preview" alt="Profile photo preview" hidden>
+<button type="button" class="cancel profile-remove" hidden>Remove photo</button>
 <p class="feedback" role="status"></p>
 <div class="editor-actions">
 <button class="cancel reset-title media-icon" type="button" aria-label="Reset title" title="Reset title">↺</button>
