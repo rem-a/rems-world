@@ -425,7 +425,7 @@ button:disabled{opacity:.6;cursor:wait}
 .group-doodle::before,.group-doodle::after{content:"";position:absolute}
 .group-back .group-doodle::before{left:.32rem;top:.53rem;width:.9rem;height:.56rem;border:.125rem solid currentColor;border-left:0;border-bottom:0;border-radius:0 .56rem 0 0}
 .group-back .group-doodle::after{left:.06rem;top:.32rem;width:.49rem;height:.49rem;background:currentColor;clip-path:polygon(0 50%,100% 0,100% 100%)}
-.edit-group .group-doodle::before{left:50%;top:53%;width:1.22rem;height:.41rem;transform:translate(-50%,-50%) rotate(-42deg);background:linear-gradient(to right,currentColor 0 20%,#b28dd0 20% 28%,currentColor 28% 80%,#b28dd0 80% 88%,currentColor 88%);clip-path:polygon(0 50%,23% 0,100% 0,100% 100%,23% 100%)}
+:is(.edit-group,.edit-mode) .group-doodle::before{left:50%;top:53%;width:1.22rem;height:.41rem;transform:translate(-50%,-50%) rotate(-42deg);background:linear-gradient(to right,currentColor 0 20%,#b28dd0 20% 28%,currentColor 28% 80%,#b28dd0 80% 88%,currentColor 88%);clip-path:polygon(0 50%,23% 0,100% 0,100% 100%,23% 100%)}
 .group-spark{position:absolute;top:.03rem;right:.01rem;width:.38rem;aspect-ratio:1;background:#aa80ca;clip-path:polygon(50% 0,65% 35%,100% 50%,65% 65%,50% 100%,35% 65%,0 50%,35% 35%)}
 [data-theme="dark"] .group-controls .group-icon{border-color:#aa86d57a;color:#f6e5ff;background:radial-gradient(circle at 27% 20%,#674f8d,#423159);box-shadow:0 4px 12px #130b29aa}
 [data-theme="dark"] .group-controls .group-icon:hover{background:#72578f}
@@ -593,6 +593,25 @@ button:disabled{opacity:.6;cursor:wait}
 [data-theme="dark"] .toolbar-popover{background:#372a53;border-color:#8a71aa;box-shadow:0 5px 18px #08051399}
 [data-theme="dark"] .site-tools .toolbar-popover button:hover{background:#594276}
 
+.right-rail .site-tools{pointer-events:auto}
+@media(pointer:coarse){
+  .site-tools .tool-icon,.site-tools .toolbar-summary{width:clamp(2rem,10vw,2.75rem);height:2.75rem}
+  .site-tools .toolbar-popover button{min-height:2.75rem}
+  .site-tools .sign-in-shortcut{min-height:2.75rem}
+}
+
+.site-tools .edit-mode[aria-pressed="true"]{background:#d7baef9e;color:#503473}
+[data-theme="dark"] .site-tools .edit-mode[aria-pressed="true"]{background:#755799;color:#fff6ff}
+.site-tools .edit-mode .group-doodle{transform:scale(.83)}
+.bubble-viewer{width:min(32rem,calc(100% - 2rem))}
+.bubble-viewer-header{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:.55rem}
+.bubble-viewer-header h2{margin:0 0 .65rem;overflow-wrap:anywhere}
+.bubble-viewer .viewer-close{display:grid;place-items:center;width:2rem;height:2rem;padding:0;border:0;background:transparent;font:500 1.25rem/1 system-ui,sans-serif}
+.viewer-close:hover{background:#9b78ba28}
+.viewer-image{display:block;width:100%;max-height:65svh;object-fit:contain;border-radius:.9rem}
+.viewer-author{margin:0 0 .7rem;color:inherit;opacity:.78;font:.92rem/1.3 system-ui,sans-serif}
+.viewer-note{margin:.4rem 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+
 </style>
 <link rel="stylesheet" href="world-aesthetics.css">
 </head>
@@ -625,6 +644,7 @@ button:disabled{opacity:.6;cursor:wait}
 <div class="right-rail">
 <div class="site-tools" role="group" aria-label="Site controls">
 <button class="open-settings tool-icon" type="button" aria-label="Settings" title="Settings"><span class="settings-glyph" aria-hidden="true"></span></button>
+<button class="edit-mode tool-icon" type="button" aria-label="Edit mode" aria-pressed="false" title="Turn on edit mode" hidden><span class="group-doodle" aria-hidden="true"><span class="group-spark"></span></span></button>
 <button class="theme-toggle tool-icon" type="button" aria-label="Dark theme" aria-pressed="false" title="Switch to dark theme" hidden></button>
 <button class="fit-view tool-icon" type="button" aria-label="Fit view" title="Fit view" aria-pressed="false" hidden><span class="fit-glyph" aria-hidden="true"></span></button>
 <button class="motion tool-icon" type="button" aria-label="Pause animation" title="Pause animation" hidden></button>
@@ -780,6 +800,15 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 </div>
 </form>
 </dialog>
+<dialog class="editor bubble-viewer" aria-labelledby="viewer-title">
+<div class="bubble-viewer-header">
+<h2 id="viewer-title"></h2>
+<button class="cancel viewer-close" type="button" aria-label="Close bubble" title="Close bubble">×</button>
+</div>
+<p class="viewer-author" hidden></p>
+<img class="viewer-image" alt="" hidden>
+<p class="viewer-note" hidden></p>
+</dialog>
 <dialog class="editor delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-description">
 <h2 id="delete-title">Delete bubble?</h2>
 <p class="delete-description" id="delete-description"></p>
@@ -897,6 +926,7 @@ const client = window.supabase?.createClient(
   "sb_publishable_y9SMbfF8REzvzxya6NkAcQ_H4qg6tK2"
 );
 const accountButton = document.querySelector(".account");
+const editModeButton = document.querySelector(".edit-mode");
 const signInShortcut = document.querySelector(".sign-in-shortcut");
 const toolbarMenu = document.querySelector(".toolbar-menu");
 const menuSummary = toolbarMenu.querySelector("summary");
@@ -941,6 +971,7 @@ const deleteButton = form.querySelector(".delete-bubble");
 const manageBubble = form.querySelector(".manage-bubble");
 let activeUser = null;
 let cloudReady = false;
+let editMode = false;
 let importing = false;
 
 function readLocalBubbles() {
@@ -949,7 +980,11 @@ function readLocalBubbles() {
 }
 
 function setControls() {
-  addButton.hidden = !cloudReady;
+  addButton.hidden = !cloudReady || !editMode;
+  editModeButton.hidden = !cloudReady;
+  editModeButton.setAttribute("aria-pressed", String(editMode));
+  editModeButton.title = editMode ? "Return to view mode" : "Turn on edit mode";
+  editGroupButton.hidden = !currentParent || !editMode;
   backupOptions.hidden = !cloudReady;
   importButton.hidden = !cloudReady;
   importLocal.hidden = !cloudReady || !readLocalBubbles()?.length;
@@ -973,12 +1008,14 @@ async function loadBubbles(userId) {
 async function setUser(userId) {
   if (activeUser === userId) return;
   activeUser = userId;
+  editMode = false;
   currentParent = null;
   cloudReady = false;
   bubbles = [];
   if (editor.open) editor.close();
   if (dropEditor.open) dropEditor.close();
   if (deleteDialog.open) deleteDialog.close();
+  if (viewer.open) viewer.close();
   renderBubbles();
   setControls();
   cloudStatus.textContent = userId ? "Loading your bubbles…" : "";
@@ -1419,8 +1456,8 @@ function resetBookEditor(bubble) {
 
 function renderReading() {
   const current = bubbles.find(bubble => bubble.id === readingId && !bubble.is_group);
-  readingButton.hidden = !cloudReady;
-  readingEmpty.hidden = cloudReady;
+  readingButton.hidden = !cloudReady || (!current && !editMode);
+  readingEmpty.hidden = !readingButton.hidden;
   readingTitle.textContent = current?.title ?? "Choose a book";
   readingAuthor.textContent = current?.book_author ?? "";
   readingAuthor.hidden = !current?.book_author;
@@ -1433,6 +1470,10 @@ function renderReading() {
 readingButton.addEventListener("click", () => {
   if (!cloudReady) return;
   const index = bubbles.findIndex(bubble => bubble.id === readingId && !bubble.is_group);
+  if (!editMode) {
+    if (index >= 0) viewBubble(bubbles[index], readingButton);
+    return;
+  }
   openEditor(index >= 0 ? index : null, readingButton);
   if (index < 0) {
     catalogOptions.open = true;
@@ -1600,6 +1641,7 @@ function drawConnections() {
 }
 
 function openEditor(index, trigger) {
+  if (!editMode) return;
   editing = index;
   returnFocus = trigger;
   const bubble = index === null ? null : bubbles[index];
@@ -1696,7 +1738,8 @@ function renderBubbles() {
   });
   const isGroup = !!parent;
   rootHeading.hidden = isGroup;
-  groupHeading.hidden = backButton.hidden = editGroupButton.hidden = !isGroup;
+  groupHeading.hidden = backButton.hidden = !isGroup;
+  editGroupButton.hidden = !isGroup || !editMode;
   if (parent) {
     groupHeading.textContent = parent.title;
     groupHeading.style.setProperty("--title-scale", Math.max(.5, Math.min(1, 15 / Array.from(parent.title).length)));
@@ -1739,7 +1782,8 @@ function renderBubbles() {
     }
     button.addEventListener("click", () => {
       if (!bubble.is_group) {
-        openEditor(index, button);
+        if (editMode) openEditor(index, button);
+        else viewBubble(bubble, button);
         return;
       }
       currentParent = bubble.id;
@@ -1769,7 +1813,7 @@ editor.addEventListener("close", () => {
 
 form.addEventListener("submit", async event => {
   event.preventDefault();
-  if (!cloudReady || saveButton.disabled) return;
+  if (!cloudReady || !editMode || saveButton.disabled) return;
   const name = title.value.trim();
   if (!name) {
     feedback.textContent = "Give your bubble a title.";
@@ -1912,7 +1956,7 @@ window.addEventListener("pointermove", event => {
   drag.x = fraction((event.clientX - drag.offsetX - rect.left) / fitScale, rect.width / fitScale - drag.button.offsetWidth);
   drag.y = fraction((event.clientY - drag.offsetY - rect.top) / fitScale, rect.height / fitScale - drag.button.offsetHeight);
   placement(drag.button, drag.x, drag.y, rect);
-  const target = getDropTarget(event.clientX, event.clientY, drag.button);
+  const target = editMode ? getDropTarget(event.clientX, event.clientY, drag.button) : null;
   if (target !== drag.target) {
     drag.target?.classList.remove("is-drop-target");
     target?.classList.add("is-drop-target");
@@ -1945,7 +1989,7 @@ function finishDrag(event, cancelled) {
     return;
   }
   const source = bubbles.find(bubble => bubble.id === finished.button.dataset.bubbleId);
-  const target = bubbles.find(bubble => bubble.id === finished.target?.dataset.bubbleId);
+  const target = editMode ? bubbles.find(bubble => bubble.id === finished.target?.dataset.bubbleId) : null;
   if (!source) return;
   if (!target) {
     saveBubblePosition(source, finished.x, finished.y);
@@ -2177,6 +2221,44 @@ deleteConfirm.addEventListener("click", async () => {
   }
 });
 
+
+
+const viewer = document.querySelector(".bubble-viewer");
+const viewerTitle = viewer.querySelector("#viewer-title");
+const viewerAuthor = viewer.querySelector(".viewer-author");
+const viewerImage = viewer.querySelector(".viewer-image");
+const viewerNote = viewer.querySelector(".viewer-note");
+const viewerClose = viewer.querySelector(".viewer-close");
+let viewerTrigger = null;
+
+function viewBubble(bubble, trigger) {
+  viewerTrigger = trigger;
+  viewerTitle.textContent = bubble.title;
+  viewerAuthor.textContent = bubble.book_author ?? "";
+  viewerAuthor.hidden = !bubble.book_author;
+  viewerImage.hidden = !validPhoto(bubble.image_data);
+  if (viewerImage.hidden) viewerImage.removeAttribute("src");
+  else viewerImage.src = bubble.image_data;
+  viewerNote.textContent = bubble.body ?? "";
+  viewerNote.hidden = !viewerNote.textContent;
+  viewer.showModal();
+  viewerClose.focus();
+}
+
+viewerClose.addEventListener("click", () => viewer.close());
+viewer.addEventListener("close", () => {
+  viewerImage.removeAttribute("src");
+  const target = viewerTrigger?.isConnected ? viewerTrigger : editModeButton;
+  target?.focus({preventScroll:true});
+  viewerTrigger = null;
+});
+
+editModeButton.addEventListener("click", () => {
+  if (!cloudReady || drag) return;
+  editMode = !editMode;
+  setControls();
+  cloudStatus.textContent = editMode ? "Edit mode on." : "View mode on.";
+});
 
 const mapFrame = document.querySelector(".map-frame");
 const fitButton = document.querySelector(".fit-view");
