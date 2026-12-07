@@ -165,6 +165,23 @@ button:disabled{opacity:.6;cursor:wait}
 .favorite.is-dragging{z-index:4;animation:none}
 .favorite.is-drop-target{outline:2px solid #fff;outline-offset:3px;box-shadow:inset 0 0 18px #fff,0 0 28px 8px #fff}
 .branch:has(.is-dragging){z-index:4}
+
+.sky{padding-bottom:9rem}
+.music-player{position:absolute;z-index:2;bottom:max(1rem,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(33rem,calc(100% - 2rem));padding:.7rem .95rem .65rem;border:1px solid #fff9;border-radius:1.45rem;background:linear-gradient(125deg,#fff9,#ffe9f080,#e4fbfc96);box-shadow:inset 0 1px 9px #fff8,0 8px 30px #8d70b122;backdrop-filter:blur(12px)}
+.music-player form{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.6rem}
+.music-player label{color:#49346a;font:400 1.7rem/1 "Pinyon Script",Georgia,serif;white-space:nowrap}
+.music-player input{min-width:0;width:100%;border:1px solid #a288ba70;border-radius:1.1rem;padding:.43rem .7rem;color:#402b55;background:#ffffffa0;font:inherit}
+.music-player input::placeholder{color:#735e83}
+.music-player button{padding:.45rem .72rem;background:#fffc;font-size:.82rem}
+.music-player audio{display:block;width:100%;height:2.1rem;margin-top:.4rem}
+.music-player audio::-webkit-media-controls-panel{background:#f5e9fa}
+.music-player [role=status]{margin:.3rem .15rem 0;color:#613b69;font:.8rem/1.3 system-ui,sans-serif}
+.music-player [role=status]:empty{display:none}
+@media(max-width:480px){
+  .sky{padding-bottom:11rem}
+  .music-player form{grid-template-columns:minmax(0,1fr) auto;gap:.38rem .55rem}
+  .music-player label{grid-column:1/-1}
+}
 </style>
 </head>
 <body>
@@ -207,6 +224,15 @@ button:disabled{opacity:.6;cursor:wait}
 <div class="branch"></div>
 </section>
 
+<section class="music-player" aria-label="Music player">
+<form>
+<label for="music-url">Music</label>
+<input id="music-url" name="url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Paste a direct audio link" required>
+<button type="submit" class="add">Play link</button>
+</form>
+<audio controls preload="none" aria-label="Audio playback"></audio>
+<p role="status"></p>
+</section>
 </main>
 <dialog class="editor" aria-labelledby="editor-title">
 <form>
@@ -1108,5 +1134,6 @@ renderBubbles();
 </form>
 </dialog>
 <script src="center-settings.js" defer></script>
+<script src="music-player.js" defer></script>
 </body>
 </html>
