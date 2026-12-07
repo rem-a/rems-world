@@ -250,12 +250,36 @@ button:disabled{opacity:.6;cursor:wait}
 .load-media span{transform:rotate(-11deg)}
 .load-media::after{content:"";pointer-events:none;position:absolute;top:.27rem;right:.28rem;width:.51rem;aspect-ratio:1;background:#9c73c0;clip-path:polygon(50% 0,65% 35%,100% 50%,65% 65%,50% 100%,35% 65%,0 50%,35% 35%)}
 .music-player .load-media:hover{background:#f7e7ff}
+
+.profile-toggle{display:none}
+@media(min-width:851px){
+  .sky{--side-rail:clamp(10rem,16vw,13rem);--side-clearance:1.75rem;grid-template-rows:minmax(0,1fr) auto;padding-top:3.1rem}
+  .sky-header{position:absolute;top:max(.65rem,env(safe-area-inset-top));left:max(.8rem,env(safe-area-inset-left));right:max(.8rem,env(safe-area-inset-right));width:auto;grid-template-columns:var(--side-rail) minmax(0,1fr);pointer-events:none}
+  .sky-header .site-tools,.sky-header .world-cards{pointer-events:auto}
+  .sky-header .site-tools{justify-self:end;width:max-content;max-width:100%}
+  .world-cards{max-height:calc(100svh - 6rem);overflow:auto;overscroll-behavior:contain;padding:0 .25rem .3rem 0}
+  .map{width:min(76rem,calc(100% - var(--side-rail) - var(--side-rail) - var(--side-clearance) - var(--side-clearance)));container-type:inline-size}
+  .map[data-empty] .hero{width:min(72cqw,29rem,69svh)}
+  .map:not([data-empty]) .hero{width:min(44cqw,26rem,63svh)}
+  .map .hero h1{font-size:clamp(1.4rem,min(8cqw,9svh),5.45rem)}
+  .map:not([data-empty]) .hero h1{font-size:clamp(1.4rem,min(6.1cqw,8.6svh),4.6rem)}
+  .map .hero h1[data-custom-title]{font-size:calc(clamp(1.4rem,min(8cqw,9svh),5.45rem) * var(--title-scale,1))}
+  .map:not([data-empty]) .hero h1[data-custom-title]{font-size:calc(clamp(1.4rem,min(6.1cqw,8.6svh),4.6rem) * var(--title-scale,1))}
+}
+@media(max-width:850px){
+  .sky-header{grid-template-columns:auto minmax(0,1fr);align-items:start}
+  .profile-toggle{display:inline-flex;justify-self:start;align-items:center;padding:.4rem .65rem;font:.75rem/1.2 ui-monospace,Consolas,monospace}
+  .sky-header .site-tools{grid-column:2;grid-row:1}
+  .sky-header .world-cards{display:none;grid-column:1/-1;width:min(100%,26rem);grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+  .sky-header .profile-toggle[aria-expanded="true"] + .world-cards{display:grid}
+}
 </style>
 </head>
 <body>
 <main class="sky">
 <header class="sky-header">
-<div class="world-cards">
+<button type="button" class="add profile-toggle" aria-expanded="false" aria-controls="world-cards">Profile</button>
+<div class="world-cards" id="world-cards">
 <aside class="about-card" aria-labelledby="about-heading">
 <h2 id="about-heading" class="about-bar">About me <span class="about-star" aria-hidden="true">✦</span></h2>
 <div class="profile-stamp" hidden><img alt="Profile photo"></div>
@@ -421,6 +445,12 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const sky = document.querySelector(".sky");
+const profileToggle = document.querySelector(".profile-toggle");
+profileToggle.addEventListener("click", () => {
+  const expanded = profileToggle.getAttribute("aria-expanded") === "true";
+  profileToggle.setAttribute("aria-expanded", String(!expanded));
+  queueConnections();
+});
 const motionButton = document.querySelector(".motion");
 motionButton.hidden = false;
 motionButton.addEventListener("click", () => {
