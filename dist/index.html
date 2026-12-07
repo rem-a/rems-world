@@ -449,6 +449,44 @@ button:disabled{opacity:.6;cursor:wait}
   .add-dock .add-bubble{width:4.15rem;height:4.15rem}
 }
 
+
+.bubble-editor{width:min(32rem,calc(100% - 2rem));padding:clamp(1rem,4vw,1.6rem)}
+.bubble-editor h2{margin-bottom:.8rem}
+.bubble-editor .editor-title-field{margin-bottom:.8rem}
+.bubble-editor .bubble-kind,.bubble-editor .catalog-options{padding:.48rem 0;border-top:1px solid #a68abd55}
+.bubble-editor :is(.bubble-kind,.catalog-options) summary{cursor:pointer;color:#5b4477;font:.86rem/1.4 system-ui,sans-serif}
+.bubble-editor .bubble-kind .group-field{margin:.55rem 0 .15rem}
+.bubble-editor .content-fields{display:grid;gap:.55rem;margin-bottom:.8rem}
+.bubble-editor .content-picker{margin:0;padding:0;border:0}
+.bubble-editor .content-picker legend{font-size:.9rem;font-weight:600;margin-bottom:.35rem}
+.content-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:.2rem;gap:.2rem;width:min(100%,15rem);border:1px solid #9d81ba54;border-radius:.8rem;background:#9b78ba13}
+.bubble-editor .content-tabs label{position:relative;display:grid;place-items:center;margin:0;padding:.32rem .62rem;border-radius:.6rem;font-size:.84rem;cursor:pointer}
+.content-tabs label:has(input:checked){background:#fffc;box-shadow:0 1px 4px #76559230;color:#49346a}
+.content-tabs label:has(input:focus-visible),.bubble-editor .photo-input:focus-within{outline:2px solid #765592;outline-offset:2px}
+.bubble-editor :is(.content-tabs,.photo-input) input{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0;border:0}
+.bubble-editor .note-field{margin:0}
+.bubble-editor .note-field textarea{min-height:5.25rem}
+.bubble-editor .image-panel{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.7rem;padding:.7rem;border:1px solid #9d81ba54;border-radius:.85rem;background:#ffffff4d}
+.bubble-editor .image-panel .photo-preview{margin:0;width:4.4rem;height:4.4rem;border-radius:.62rem}
+.bubble-editor .photo-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.28rem .5rem}
+.bubble-editor .photo-input{display:inline-flex;align-items:center;position:relative;margin:0;padding:.44rem .72rem;border:1px solid #a489bf9e;border-radius:1rem;background:#fff9;font:.82rem/1.2 system-ui,sans-serif;cursor:pointer}
+.bubble-editor .photo-clear{margin:0;padding:.34rem .4rem;border:0;background:transparent;color:#74465a;font-size:.8rem}
+.bubble-editor .photo-clear:hover{background:#9b78ba13;text-decoration:underline}
+.image-panel:has(.photo-preview[hidden]) .photo-actions{grid-column:1/-1}
+.bubble-editor .catalog-inner{padding:.5rem .2rem .1rem .65rem}
+.bubble-editor .catalog-inner details{margin:.15rem 0 .55rem}
+.bubble-editor .catalog-inner .reading-field{margin:.45rem 0}
+.bubble-editor .catalog-inner .book-author-field{margin:.5rem 0}
+.bubble-editor .editor-feedback:empty{display:none}
+.bubble-editor .manage-bubble{margin-top:.25rem}
+.bubble-editor .bubble-editor-footer{margin-top:.75rem}
+[data-theme="dark"] .bubble-editor :is(.bubble-kind,.catalog-options) summary{color:var(--night-muted)}
+[data-theme="dark"] .content-tabs{background:#1d1730}
+[data-theme="dark"] .content-tabs label:has(input:checked){background:#594276;color:#fff}
+[data-theme="dark"] .bubble-editor .image-panel{background:#27203e}
+[data-theme="dark"] .bubble-editor .photo-input{background:#42335e}
+[data-theme="dark"] .bubble-editor .photo-clear{color:#ffcddd}
+
 </style>
 </head>
 <body>
@@ -534,12 +572,31 @@ button:disabled{opacity:.6;cursor:wait}
 <p role="status"></p>
 </section>
 </main>
-<dialog class="editor" aria-labelledby="editor-title">
+<dialog class="editor bubble-editor" aria-labelledby="editor-title">
 <form>
 <h2 id="editor-title">Add a favorite</h2>
-<label>Title<input name="title" maxlength="60" required autocomplete="off"></label>
-<label class="group-field"><input name="isGroup" type="checkbox"> Group bubble</label>
-<details class="movie-lookup">
+<label class="editor-title-field">Title<input name="title" maxlength="60" required autocomplete="off"></label>
+<div class="content-fields">
+<fieldset class="content-picker">
+<legend>Content</legend>
+<div class="content-tabs">
+<label><input type="radio" name="bubbleContent" value="note" checked>Note</label>
+<label><input type="radio" name="bubbleContent" value="image">Image</label>
+</div>
+</fieldset>
+<label class="note-field">Note<textarea name="body" maxlength="4000"></textarea></label>
+<div class="image-panel" hidden>
+<img class="photo-preview" alt="Bubble image preview" hidden>
+<div class="photo-actions">
+<label class="photo-input"><span class="photo-picker-label">Choose image</span><input name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp"></label>
+<button type="button" class="cancel photo-clear" hidden>Remove</button>
+</div>
+</div>
+</div>
+<details class="catalog-options">
+<summary>Find a movie or book</summary>
+<div class="catalog-inner">
+<details class="movie-lookup" name="bubble-catalog">
 <summary>Search movies</summary>
 <label for="movie-query">Movie title or IMDb link</label>
 <div class="movie-query-row">
@@ -554,7 +611,7 @@ button:disabled{opacity:.6;cursor:wait}
 This product uses the TMDB API but is not endorsed or certified by TMDB.
 </details>
 </details>
-<details class="book-lookup">
+<details class="book-lookup" name="bubble-catalog">
 <summary>Search books</summary>
 <label for="book-query">Book title, author, or ISBN</label>
 <div class="movie-query-row">
@@ -566,15 +623,13 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 </details>
 <label class="book-author-field" hidden>Author<input name="bookAuthor" maxlength="120"></label>
 <label class="reading-field"><input name="currentlyReading" type="checkbox"> Currently reading</label>
-<label class="note-field">Body<textarea name="body" maxlength="4000"></textarea></label>
-<label class="photo-input">Image<input name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp"></label>
-<img class="photo-preview" alt="Bubble image preview" hidden>
-<button type="button" class="cancel photo-clear" hidden>Remove image</button>
-<p class="feedback" role="status"></p>
-<div class="editor-actions bubble-editor-footer">
-<button type="button" class="cancel editor-cancel">Cancel</button>
-<button type="submit" class="save">Save bubble</button>
 </div>
+</details>
+<details class="bubble-kind">
+<summary>Bubble type</summary>
+<label class="group-field"><input name="isGroup" type="checkbox"> Group bubble</label>
+</details>
+<p class="feedback editor-feedback" role="status"></p>
 <details class="manage-bubble" hidden>
 <summary>Manage bubble</summary>
 <div class="manage-actions">
@@ -582,6 +637,10 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 <button type="button" class="cancel manage-action delete-bubble" hidden>Delete bubble</button>
 </div>
 </details>
+<div class="editor-actions bubble-editor-footer">
+<button type="button" class="cancel editor-cancel">Cancel</button>
+<button type="submit" class="save">Save bubble</button>
+</div>
 </form>
 </dialog>
 <dialog class="editor login" aria-labelledby="login-title">
@@ -678,7 +737,7 @@ const editor = document.querySelector(".editor");
 const form = editor.querySelector("form");
 const title = form.elements.namedItem("title");
 const body = form.elements.namedItem("body");
-const feedback = form.querySelector(".feedback");
+const feedback = form.querySelector(".editor-feedback");
 const storageKey = "rems-life:favorites:v1";
 let bubbles = [];
 let editing = null;
@@ -938,6 +997,13 @@ const photoInput = form.elements.namedItem("photo");
 const photoPreview = form.querySelector(".photo-preview");
 const photoClear = form.querySelector(".photo-clear");
 const noteField = form.querySelector(".note-field");
+const contentFields = form.querySelector(".content-fields");
+const noteMode = form.querySelector('[name="bubbleContent"][value="note"]');
+const imageMode = form.querySelector('[name="bubbleContent"][value="image"]');
+const imagePanel = form.querySelector(".image-panel");
+const photoPickerLabel = form.querySelector(".photo-picker-label");
+const catalogOptions = form.querySelector(".catalog-options");
+const bubbleKind = form.querySelector(".bubble-kind");
 const editorSave = form.querySelector(".editor-actions .save");
 let photoData = null;
 let photoRevision = 0;
@@ -949,7 +1015,7 @@ function validPhoto(value) {
 
 function setPhoto(value) {
   photoData = validPhoto(value) ? value : null;
-  photoPreview.hidden = photoClear.hidden = !photoData;
+  if (photoData) imageMode.checked = true;
   updateGroupEditor();
   if (photoData) photoPreview.src = photoData;
   else photoPreview.removeAttribute("src");
@@ -1009,7 +1075,7 @@ photoClear.addEventListener("click", () => {
   editorSave.disabled = false;
   setPhoto(null);
   feedback.textContent = "";
-  body.focus();
+  photoInput.focus();
 });
 
 
@@ -1022,13 +1088,16 @@ let currentParent = null;
 
 function updateGroupEditor() {
   const group = groupToggle.checked;
-  noteField.hidden = group || !!photoData;
-  form.querySelector(".photo-input").hidden = group;
-  movieLookup.hidden = group;
+  contentFields.hidden = catalogOptions.hidden = group;
+  noteField.hidden = group || imageMode.checked;
+  imagePanel.hidden = group || !imageMode.checked;
+  photoPreview.hidden = photoClear.hidden = !photoData;
+  photoPickerLabel.textContent = photoData ? "Replace image" : "Choose image";
   updateBookEditor();
-  photoPreview.hidden = photoClear.hidden = group || !photoData;
 }
 
+noteMode.addEventListener("change", updateGroupEditor);
+imageMode.addEventListener("change", updateGroupEditor);
 groupToggle.addEventListener("change", updateGroupEditor);
 backButton.addEventListener("click", () => {
   const leaving = currentParent;
@@ -1085,6 +1154,8 @@ async function chooseMovie(movie) {
     title.value = name;
     setPhoto(photo);
     resetMovieLookup();
+    catalogOptions.open = false;
+    if (!photo) { noteMode.checked = true; updateGroupEditor(); }
     feedback.textContent = photo ? "Poster added. Save bubble to keep it." : "Title added. This movie has no poster.";
     title.focus();
   } catch {
@@ -1200,6 +1271,7 @@ readingButton.addEventListener("click", () => {
   const index = bubbles.findIndex(bubble => bubble.id === readingId && !bubble.is_group);
   openEditor(index >= 0 ? index : null, readingButton);
   if (index < 0) {
+    catalogOptions.open = true;
     bookLookup.open = true;
     readingToggle.checked = true;
     updateBookEditor();
@@ -1233,8 +1305,10 @@ async function chooseBook(book) {
   bookAuthor.value = book.author.slice(0, 120);
   if (editing === null) readingToggle.checked = true;
   setPhoto(photo);
-  updateBookEditor();
+  if (!photo) noteMode.checked = true;
+  updateGroupEditor();
   bookLookup.open = false;
+  catalogOptions.open = false;
   feedback.textContent = coverFailed ? "The cover couldn’t load. You can still save the book."
     : photo ? "Book and cover added. Save bubble to keep it." : "Book added. This result has no cover.";
   title.focus();
@@ -1359,6 +1433,10 @@ function openEditor(index, trigger) {
   editorSave.disabled = false;
   groupToggle.checked = !!bubble?.is_group;
   groupToggle.disabled = !!bubble?.is_group;
+  bubbleKind.hidden = !!bubble?.is_group;
+  bubbleKind.open = false;
+  catalogOptions.open = false;
+  noteMode.checked = true;
   resetMovieLookup();
   resetBookEditor(bubble);
   setPhoto(bubble?.image_data);
@@ -1522,8 +1600,8 @@ form.addEventListener("submit", async event => {
   const entry = {
     title:name, is_group:group,
     parent_id:existing ? existing.parent_id ?? null : currentParent,
-    body:group || photoData ? "" : body.value.trim(),
-    image_data:group ? null : photoData,
+    body:group || imageMode.checked ? "" : body.value.trim(),
+    image_data:!group && imageMode.checked ? photoData : null,
     book_author:group ? null : bookAuthor.value.trim() || null
   };
   const updateReading = !group && readingToggle.checked;
