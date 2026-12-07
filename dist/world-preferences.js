@@ -3,9 +3,11 @@ const worldPreferences = (() => {
   const defaults = {
     world_title:document.querySelector(".hero h1").textContent,
     about_me:document.querySelector(".about-text").textContent,
-    media_url:null
+    media_url:null,
+    video_offset:0,
+    video_width:null
   };
-  const fields = "world_title,about_me,media_url";
+  const fields = "world_title,about_me,media_url,video_offset,video_width";
   const migrationKey = "rems-world:appearance-migrated:v1";
   const listeners = new Set();
   let owner = null;

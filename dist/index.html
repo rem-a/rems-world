@@ -213,6 +213,12 @@ button:disabled{opacity:.6;cursor:wait}
 @media(max-width:420px){.music-video-actions{column-gap:.45rem;font-size:.75rem}.music-video-actions button{font-size:.75rem}}
 .music-player .media-icon,.settings-dialog .media-icon{display:inline-grid;place-items:center;width:2rem;min-height:2rem;padding:0;font:500 1.2rem/1 system-ui,sans-serif}
 .music-video-actions .close-video{width:1.75rem;min-height:1.75rem}
+
+.music-player[data-video]{transform:translateX(var(--video-offset,0px))}
+.music-video-actions .video-move:not(:disabled){display:grid;place-items:center;width:1.5rem;height:1.75rem;padding:0;border:0;background:transparent;cursor:ew-resize;touch-action:none}
+.video-move::after{content:"";width:.78rem;height:.58rem;background:radial-gradient(circle,#74578f 1px,transparent 1.5px) 0 0 / .25rem .29rem}
+.music-player[data-moving]{user-select:none;cursor:ew-resize}
+.music-player[data-moving] iframe{pointer-events:none}
 </style>
 </head>
 <body>
@@ -272,6 +278,7 @@ button:disabled{opacity:.6;cursor:wait}
 <div class="music-video-frame"></div>
 </div>
 <div class="music-video-actions">
+<button type="button" class="add video-move" aria-label="Move video. Use left and right arrow keys to move." title="Drag to move left or right" hidden></button>
 <a class="watch-video" target="_blank" rel="noopener noreferrer" hidden>Open on YouTube</a>
 <button type="button" class="add clear-media-link" hidden>Clear saved link</button>
 <button type="button" class="add close-video media-icon" aria-label="Close video" title="Close video" hidden>×</button>
