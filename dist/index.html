@@ -569,6 +569,29 @@ button:disabled{opacity:.6;cursor:wait}
 [data-theme="dark"] .settings-dialog :is(.reset-title,.close-settings,.backup-actions button){background:transparent}
 [data-theme="dark"] .settings-dialog :is(.reset-title,.close-settings,.backup-actions button):hover{background:#d2adff21}
 
+
+.sky-header .right-rail .site-tools{display:flex;justify-self:end;justify-content:flex-end;flex-wrap:nowrap;align-items:center;gap:.12rem;width:max-content;max-width:100%;padding:.16rem;border:1px solid #fff8;border-radius:1.25rem;background:#f9f2ff73;box-shadow:0 2px 10px #896ab423}
+.site-tools .tool-icon,.site-tools .toolbar-summary{display:grid;place-items:center;flex:none;width:clamp(1.56rem,2vw,1.9rem);height:1.9rem;min-height:0;padding:0;border:0;border-radius:50%;color:#634384;background:transparent}
+.site-tools .tool-icon:hover,.site-tools .toolbar-summary:hover,.toolbar-menu[open] .toolbar-summary{background:#fff9;text-decoration:none}
+.settings-glyph{width:1rem;aspect-ratio:1;background:currentColor;clip-path:polygon(38% 0,62% 0,68% 17%,84% 12%,96% 31%,84% 45%,100% 55%,92% 77%,74% 77%,69% 96%,47% 100%,39% 84%,22% 91%,7% 73%,14% 56%,0 46%,8% 24%,27% 24%);mask:radial-gradient(circle,transparent 0 19%,#000 23%)}
+.fit-glyph{position:relative;display:block;width:.98rem;height:.98rem;color:inherit}
+.fit-glyph::before{content:"";position:absolute;inset:0;background:linear-gradient(currentColor,currentColor) top left/.3rem .1rem,linear-gradient(currentColor,currentColor) top right/.3rem .1rem,linear-gradient(currentColor,currentColor) bottom left/.3rem .1rem,linear-gradient(currentColor,currentColor) bottom right/.3rem .1rem,linear-gradient(currentColor,currentColor) top left/.1rem .3rem,linear-gradient(currentColor,currentColor) top right/.1rem .3rem,linear-gradient(currentColor,currentColor) bottom left/.1rem .3rem,linear-gradient(currentColor,currentColor) bottom right/.1rem .3rem;background-repeat:no-repeat}
+.fit-glyph::after{content:"";position:absolute;inset:.26rem;background:#a579c7;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)}
+.fit-view[aria-pressed="true"] .fit-glyph::after{background:currentColor}
+.toolbar-menu{position:relative;flex:none}
+.toolbar-summary{list-style:none;cursor:pointer}
+.toolbar-summary::-webkit-details-marker{display:none}
+.toolbar-summary::before{content:"";width:.2rem;height:.2rem;border-radius:50%;background:currentColor;box-shadow:-.29rem 0 currentColor,.29rem 0 currentColor}
+.toolbar-popover{position:absolute;top:calc(100% + .45rem);right:0;display:grid;min-width:9.5rem;padding:.3rem;border:1px solid #fff;border-radius:.65rem;background:#fdf3ff;box-shadow:0 5px 18px #6541863b;z-index:6}
+.site-tools .toolbar-popover button{padding:.35rem .55rem;min-height:1.8rem;border-radius:.35rem;text-align:left;white-space:nowrap}
+.site-tools .toolbar-popover button:hover{background:#e9d6f4;text-decoration:none}
+.site-tools .sign-in-shortcut{white-space:nowrap;padding:.18rem .45rem;min-height:1.9rem}
+[data-theme="dark"] .sky-header .right-rail .site-tools{background:#332849b8;border-color:#8a71aa88}
+[data-theme="dark"] .site-tools :is(.tool-icon,.toolbar-summary){color:#f2ddff}
+[data-theme="dark"] .site-tools :is(.tool-icon,.toolbar-summary):hover,[data-theme="dark"] .toolbar-menu[open] .toolbar-summary{background:#634b84}
+[data-theme="dark"] .toolbar-popover{background:#372a53;border-color:#8a71aa;box-shadow:0 5px 18px #08051399}
+[data-theme="dark"] .site-tools .toolbar-popover button:hover{background:#594276}
+
 </style>
 </head>
 <body>
@@ -599,12 +622,18 @@ button:disabled{opacity:.6;cursor:wait}
 <nav class="breadcrumb" aria-label="Bubble path"><ol></ol></nav>
 <div class="right-rail">
 <div class="site-tools" role="group" aria-label="Site controls">
-<button class="open-settings" type="button">Settings</button>
-<button class="theme-toggle" type="button" aria-label="Dark theme" aria-pressed="false" title="Switch to dark theme" hidden></button>
-<button class="add fit-view" type="button" aria-pressed="false" hidden>Fit view</button>
-<button class="add arrange-view" type="button" hidden>Auto-arrange</button>
-<button class="add account" type="button">Sign in</button>
-<button class="motion" type="button" aria-label="Pause animation" title="Pause animation" hidden></button>
+<button class="open-settings tool-icon" type="button" aria-label="Settings" title="Settings"><span class="settings-glyph" aria-hidden="true"></span></button>
+<button class="theme-toggle tool-icon" type="button" aria-label="Dark theme" aria-pressed="false" title="Switch to dark theme" hidden></button>
+<button class="fit-view tool-icon" type="button" aria-label="Fit view" title="Fit view" aria-pressed="false" hidden><span class="fit-glyph" aria-hidden="true"></span></button>
+<button class="motion tool-icon" type="button" aria-label="Pause animation" title="Pause animation" hidden></button>
+<details class="toolbar-menu" hidden>
+<summary class="toolbar-summary" aria-label="More actions" title="More actions"></summary>
+<div class="toolbar-popover">
+<button class="arrange-view" type="button" hidden>Auto-arrange</button>
+<button class="account" type="button">Sign out</button>
+</div>
+</details>
+<button class="sign-in-shortcut" type="button">Sign in</button>
 </div>
 <aside class="about-card links-card" id="links-card" aria-labelledby="links-heading" hidden>
 <h2 id="links-heading" class="about-bar">My links <button type="button" class="links-edit" aria-label="Edit links" title="Edit links" hidden></button></h2>
@@ -854,6 +883,22 @@ const client = window.supabase?.createClient(
   "sb_publishable_y9SMbfF8REzvzxya6NkAcQ_H4qg6tK2"
 );
 const accountButton = document.querySelector(".account");
+const signInShortcut = document.querySelector(".sign-in-shortcut");
+const toolbarMenu = document.querySelector(".toolbar-menu");
+const menuSummary = toolbarMenu.querySelector("summary");
+signInShortcut.addEventListener("click", () => accountButton.click());
+toolbarMenu.addEventListener("click", event => {
+  if (event.target.closest("button")) toolbarMenu.open = false;
+});
+document.addEventListener("click", event => {
+  if (toolbarMenu.open && !toolbarMenu.contains(event.target)) toolbarMenu.open = false;
+});
+toolbarMenu.addEventListener("keydown", event => {
+  if (event.key !== "Escape" || !toolbarMenu.open) return;
+  event.preventDefault();
+  toolbarMenu.open = false;
+  menuSummary.focus();
+});
 const importButton = document.querySelector(".import-file");
 const importLocal = document.querySelector(".import-local");
 const fileInput = document.querySelector(".bubble-file");
@@ -894,7 +939,9 @@ function setControls() {
   backupOptions.hidden = !cloudReady;
   importButton.hidden = !cloudReady;
   importLocal.hidden = !cloudReady || !readLocalBubbles()?.length;
-  accountButton.textContent = activeUser ? "Sign out" : "Sign in";
+  toolbarMenu.hidden = !activeUser;
+  signInShortcut.hidden = !!activeUser;
+  if (!activeUser) toolbarMenu.open = false;
   renderReading();
 }
 
@@ -2136,7 +2183,9 @@ function updateFit() {
 function setFit(value) {
   fitted = value;
   fitButton.setAttribute("aria-pressed", String(value));
-  fitButton.textContent = value ? "Actual size" : "Fit view";
+  const label = value ? "Actual size" : "Fit view";
+  fitButton.setAttribute("aria-label", label);
+  fitButton.title = label;
   if (value) updateFit();
   else {
     mapFrame.removeAttribute("data-fit");
