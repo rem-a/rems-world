@@ -42,6 +42,7 @@
 
   function applyOffset() {
     player.style.setProperty("--video-offset", offset * travel() + "px");
+    window.dispatchEvent(new Event("world-player-layout"));
   }
 
   function applyGeometry(values) {

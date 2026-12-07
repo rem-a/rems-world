@@ -285,6 +285,15 @@ button:disabled{opacity:.6;cursor:wait}
 @keyframes loader-bob{0%,100%{transform:translateY(3px) rotate(-3deg)}50%{transform:translateY(-11px) rotate(3deg)}}
 @keyframes loader-twinkle{from{opacity:.3;transform:scale(.75)}to{opacity:1;transform:scale(1.2)}}
 @media(prefers-reduced-motion:reduce){.world-loader .orb,.world-loader .loader-orbit::after{animation:none}}
+
+.hub-actions{display:contents}
+@media(min-width:851px){
+  .sky{--stage-inset:3.1rem;grid-template-rows:minmax(max(0px,calc(100svh - 2 * var(--stage-inset))),auto);row-gap:0;padding-top:var(--stage-inset);padding-bottom:calc(var(--stage-inset) + var(--player-clearance,0px))}
+  .hub{position:relative}
+  .hub-actions{display:grid;justify-items:center;gap:.35rem;position:absolute;top:calc(100% + 1.5rem);left:50%;width:max-content;max-width:15rem;transform:translateX(-50%)}
+  .music-player{position:absolute;left:50%;bottom:max(1rem,env(safe-area-inset-bottom));transform:translateX(-50%)}
+  .music-player[data-video]{transform:translateX(calc(-50% + var(--video-offset,0px)))}
+}
 </style>
 </head>
 <body>
@@ -336,6 +345,7 @@ button:disabled{opacity:.6;cursor:wait}
 <div class="branch"></div>
 <div class="hub">
 <div class="orb hero"><span class="halo" aria-hidden="true"></span><h1>Rem’s World</h1><h1 class="group-title" data-custom-title tabindex="-1" hidden></h1></div>
+<div class="hub-actions">
 <div class="group-controls"><button class="add group-back" type="button" hidden>Back</button><button class="add edit-group" type="button" hidden>Edit group</button></div>
 <div class="cloud-controls">
 <button class="add add-bubble" type="button" hidden>Add bubble</button>
@@ -344,6 +354,7 @@ button:disabled{opacity:.6;cursor:wait}
 
 </div>
 <p class="cloud-status" role="status"></p>
+</div>
 </div>
 <div class="branch"></div>
 </section>
@@ -1343,6 +1354,7 @@ function applyBubblePositions() {
     }
   }
   queueConnections();
+  window.dispatchEvent(new Event("world-player-layout"));
 }
 
 function getDropTarget(x, y, source) {
@@ -1502,5 +1514,6 @@ renderBubbles();
 <script src="center-settings.js" defer></script>
 <script src="music-player.js" defer></script>
 <script src="world-loader.js" defer></script>
+<script src="stage-layout.js" defer></script>
 </body>
 </html>
