@@ -1307,6 +1307,10 @@ form.addEventListener("submit", async event => {
   const userId = activeUser;
   const id = editing === null ? null : bubbles[editing]?.id;
   if (editing !== null && !id) return;
+  if (id && id === pendingGroupMove) {
+    feedback.textContent = "Wait for the move to finish, then save your changes.";
+    return;
+  }
   const group = groupToggle.checked;
   const existing = editing === null ? null : bubbles[editing];
   const entry = {
@@ -1474,10 +1478,10 @@ function finishDrag(event, cancelled) {
     saveBubblePosition(source, finished.x, finished.y);
     return;
   }
-  applyBubblePositions();
   if (target.is_group) {
-    groupBubbles(source.id, target.id, null);
+    moveIntoGroup(source, target);
   } else {
+    applyBubblePositions();
     pendingDrop = {source, target};
     groupName.value = "";
     dropFeedback.textContent = "";
@@ -1502,6 +1506,36 @@ async function saveBubblePosition(bubble, x, y) {
   } finally {
     movingBubble = false;
     applyBubblePositions();
+  }
+}
+
+
+let pendingGroupMove = null;
+
+async function moveIntoGroup(source, target) {
+  const userId = activeUser;
+  const previous = {parent_id:source.parent_id, position_x:source.position_x, position_y:source.position_y};
+  pendingGroupMove = source.id;
+  movingBubble = true;
+  Object.assign(source, {parent_id:target.id, position_x:null, position_y:null});
+  renderBubbles();
+  bubbleButtons.find(button => button.dataset.bubbleId === target.id)?.focus({preventScroll:true});
+  cloudStatus.textContent = "Moving bubble…";
+
+  try {
+    const {error} = await client.rpc("group_bubbles", {
+      source_id:source.id, target_id:target.id, group_title:null
+    });
+    if (error) throw error;
+    if (activeUser === userId) cloudStatus.textContent = "Bubble moved into the group.";
+  } catch {
+    if (activeUser !== userId || !bubbles.includes(source)) return;
+    Object.assign(source, previous);
+    renderBubbles();
+    cloudStatus.textContent = "Couldn’t move the bubble. It’s back in its original spot.";
+  } finally {
+    pendingGroupMove = null;
+    movingBubble = false;
   }
 }
 
