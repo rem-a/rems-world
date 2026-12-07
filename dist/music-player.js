@@ -13,6 +13,10 @@
   const youtubeHosts = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com",
     "youtube-nocookie.com", "www.youtube-nocookie.com", "youtu.be", "www.youtu.be"]);
   let selection = 0;
+  let savedLink = null;
+  let saving = false;
+  const clearLink = player.querySelector(".clear-media-link");
+  const loadLink = form.querySelector("button[type=submit]");
 
   function youtubeId(url) {
     const path = url.pathname.split("/");
@@ -46,8 +50,53 @@
     video.hidden = false;
     player.setAttribute("data-video", "");
     status.textContent = "";
-    closeVideo.focus({preventScroll:true});
+
   }
+
+  function showSavedLink(link) {
+    field.value = link ?? "";
+    if (!link) {
+      removeVideo();
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+      return;
+    }
+    const url = new URL(link);
+    const id = youtubeHosts.has(url.hostname) ? youtubeId(url) : null;
+    if (id && videoIdPattern.test(id)) showVideo(id);
+    else {
+      removeVideo();
+      audio.src = url.href;
+      audio.load();
+    }
+  }
+
+  worldPreferences.subscribe((values, state) => {
+    const link = state === "ready" ? values.media_url : null;
+    if (link === savedLink) return;
+    savedLink = link;
+    clearLink.hidden = !link;
+    showSavedLink(link);
+  });
+
+  function setSaving(value) {
+    saving = loadLink.disabled = clearLink.disabled = value;
+  }
+
+  clearLink.addEventListener("click", async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await worldPreferences.save({media_url:null});
+      status.textContent = "Saved link cleared.";
+      field.focus();
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      setSaving(false);
+    }
+  });
 
   closeVideo.addEventListener("click", () => {
     selection++;
@@ -67,24 +116,41 @@
 
   form.addEventListener("submit", async event => {
     event.preventDefault();
+    if (saving) return;
     let url;
     try {
       url = new URL(field.value.trim());
-      if (url.protocol !== "https:" || url.username || url.password) throw new Error("Invalid media URL");
+      if (url.protocol !== "https:" || url.username || url.password || url.href.length > 2048) throw new Error("Invalid media URL");
     } catch {
       status.textContent = "Enter a YouTube or direct audio link beginning with https://.";
       field.focus();
       return;
     }
 
-    if (youtubeHosts.has(url.hostname)) {
-      const id = youtubeId(url);
-      if (!id || !videoIdPattern.test(id)) {
-        status.textContent = "Paste a link to a single YouTube video.";
-        return;
-      }
+    const isYouTube = youtubeHosts.has(url.hostname);
+    const id = isYouTube ? youtubeId(url) : null;
+    if (isYouTube && (!id || !videoIdPattern.test(id))) {
+      status.textContent = "Paste a link to a single YouTube video.";
+      return;
+    }
+
+    const link = isYouTube ? "https://www.youtube.com/watch?v=" + id : url.href;
+    setSaving(true);
+    status.textContent = "Saving link…";
+    try {
+      await worldPreferences.save({media_url:link});
+    } catch (error) {
+      status.textContent = error.message;
+      return;
+    } finally {
+      setSaving(false);
+    }
+
+    if (isYouTube) {
       selection++;
-      showVideo(id);
+      if (video.hidden) showVideo(id);
+      status.textContent = "";
+      closeVideo.focus({preventScroll:true});
       return;
     }
 

@@ -190,10 +190,26 @@ button:disabled{opacity:.6;cursor:wait}
 .music-video-actions a{color:inherit}
 .music-video-actions button{background:transparent;border:0}
 .music-video-actions button:hover{text-decoration:underline}
+
+.sky{grid-template-rows:auto minmax(0,1fr) auto;padding-top:max(.85rem,env(safe-area-inset-top));row-gap:clamp(.85rem,2.2vw,1.5rem)}
+.sky-header{width:100%;align-self:start;display:grid;grid-template-columns:minmax(0,13rem) minmax(0,1fr);gap:.65rem;align-items:start;z-index:3}
+.sky-header .site-tools{position:static}
+.about-card{width:100%;overflow:hidden;border:1px solid #9577ae9c;border-radius:.48rem;background:linear-gradient(145deg,#fff2fcdb,#f5eaffc9);box-shadow:2px 3px 0 #aa87c249,inset 0 0 0 1px #fff9;color:#4e3869}
+.about-bar{margin:0;display:flex;align-items:center;justify-content:space-between;gap:.45rem;padding:.34rem .6rem;border-bottom:1px solid #9577ae80;background:linear-gradient(90deg,#ddc7f5,#f4d6ee);font:700 .76rem/1.3 ui-monospace,Consolas,monospace}
+.about-star{color:#79599b}
+.about-text{margin:0;padding:.52rem .62rem .58rem;font:400 .82rem/1.42 system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}
+.settings-dialog textarea{min-height:4.5rem}
+@media(max-width:540px){.sky-header{grid-template-columns:minmax(0,10.5rem) minmax(0,1fr)}.sky-header .site-tools button{font-size:.75rem;padding:.25rem .15rem;min-height:1.7rem}}
+.music-player .clear-media-link{background:transparent;border:0;padding:.25rem .15rem;text-decoration:underline;text-underline-offset:.18em}
 </style>
 </head>
 <body>
 <main class="sky">
+<header class="sky-header">
+<aside class="about-card" aria-labelledby="about-heading">
+<h2 id="about-heading" class="about-bar">About me <span class="about-star" aria-hidden="true">✦</span></h2>
+<p class="about-text">A little corner for my favorite things.</p>
+</aside>
 <div class="site-tools" role="group" aria-label="Site controls">
 <button class="open-settings" type="button">Settings</button>
 <button class="add account" type="button">Sign in</button>
@@ -201,6 +217,7 @@ button:disabled{opacity:.6;cursor:wait}
 <button class="add import-local" type="button" hidden>Import this browser’s bubbles</button>
 <button class="motion" type="button" hidden>Pause animation</button>
 </div>
+</header>
 <div class="clouds" aria-hidden="true"></div>
 <div class="orb drift" aria-hidden="true" style="--size:clamp(3rem,10vw,9rem);--x:12%;--y:22%;--delay:-7s"></div>
 <div class="orb drift" aria-hidden="true" style="--size:clamp(1rem,4vw,3.5rem);--x:74%;--y:19%;--time:8s"></div>
@@ -235,7 +252,7 @@ button:disabled{opacity:.6;cursor:wait}
 <section class="music-player" aria-label="Music player">
 <form>
 <label for="music-url">Music</label>
-<input id="music-url" name="url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="YouTube or audio link" required>
+<input id="music-url" name="url" type="url" maxlength="2048" inputmode="url" autocomplete="off" spellcheck="false" placeholder="YouTube or audio link" required>
 <button type="submit" class="add">Load link</button>
 </form>
 <audio controls preload="none" aria-label="Audio playback"></audio>
@@ -246,6 +263,7 @@ button:disabled{opacity:.6;cursor:wait}
 <button type="button" class="add close-video">Close video</button>
 </div>
 </div>
+<button type="button" class="add clear-media-link" hidden>Clear saved link</button>
 <p role="status"></p>
 </section>
 </main>
@@ -1140,14 +1158,16 @@ renderBubbles();
 <form>
 <h2 id="settings-title">Settings</h2>
 <label>Center bubble title<input name="centerTitle" maxlength="40" required></label>
+<label>About me<textarea name="aboutText" maxlength="180"></textarea></label>
 <p class="feedback" role="status"></p>
 <div class="editor-actions">
-<button class="cancel reset-title" type="button">Reset to default</button>
+<button class="cancel reset-title" type="button">Reset title</button>
 <button class="cancel close-settings" type="button">Cancel</button>
-<button class="save" type="submit">Save title</button>
+<button class="save" type="submit">Save settings</button>
 </div>
 </form>
 </dialog>
+<script src="world-preferences.js" defer></script>
 <script src="center-settings.js" defer></script>
 <script src="music-player.js" defer></script>
 </body>
