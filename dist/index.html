@@ -496,6 +496,37 @@ button:disabled{opacity:.6;cursor:wait}
 .site-tools .fit-view[aria-pressed="true"]{color:#634384;background:#ffffff85}
 [data-theme="dark"] .site-tools .fit-view[aria-pressed="true"]{color:#fff1ff;background:#674f8d}
 
+
+.right-rail{display:grid;gap:.55rem;min-width:0;pointer-events:none}
+.links-card{pointer-events:auto}
+.links-card .about-bar{padding:.22rem .6rem}
+.links-edit{display:grid;place-items:center;width:1.5rem;height:1.45rem;padding:0;border:0;border-radius:.3rem;background:transparent;color:inherit;cursor:pointer}
+.links-edit::before{content:"";width:.75rem;height:.29rem;background:currentColor;transform:rotate(-43deg);clip-path:polygon(0 50%,25% 0,100% 0,100% 100%,25% 100%)}
+.links-edit:hover{background:#ffffff70}
+.links-list{display:grid;gap:.18rem;margin:0;padding:.35rem .45rem;max-height:min(36svh,18rem);overflow:auto;list-style:none;overscroll-behavior:contain}
+.links-list li{min-width:0}
+.links-list a{display:grid;grid-template-columns:.65rem minmax(0,1fr);align-items:start;gap:.38rem;padding:.32rem .25rem;border-radius:.35rem;color:inherit;font:.82rem/1.3 system-ui,sans-serif;text-decoration:none;overflow-wrap:anywhere}
+.links-list a::before{content:"";width:.56rem;height:.56rem;margin-top:.24rem;background:#9871ba;clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%)}
+.links-list a:hover{background:#fff9;text-decoration:underline;text-underline-offset:.16em}
+.links-empty{display:block;margin:.4rem .6rem;padding:.25rem 0;border:0;background:transparent;color:inherit;font:.83rem/1.3 system-ui,sans-serif;cursor:pointer}
+.links-empty:hover{text-decoration:underline}
+.links-draft{display:grid;gap:.55rem;margin-bottom:.65rem}
+.link-row{position:relative;display:grid;gap:.45rem;padding:.65rem .7rem;border:1px solid #a389bf58;border-radius:.8rem}
+.links-dialog .link-row label{font-size:.82rem;margin:0}
+.link-row .link-name-field{padding-right:1.9rem}
+.link-row .link-remove{position:absolute;top:.38rem;right:.45rem;width:1.55rem;height:1.55rem;padding:0;background:transparent;border:0;font:500 1.1rem/1 system-ui,sans-serif}
+[data-theme="dark"] .links-list a:hover,[data-theme="dark"] .links-edit:hover{background:#5a4577}
+[data-theme="dark"] .links-list a::before{background:#d9adff}
+@media(min-width:851px){
+  .sky-header .right-rail{grid-column:3;grid-row:1}
+  .right-rail .links-card{justify-self:end;width:100%}
+}
+@media(max-width:850px){
+  .right-rail{display:contents}
+  .sky-header .right-rail .links-card{display:none;grid-column:1/-1;grid-row:4;width:min(100%,26rem)}
+  .sky-header .profile-toggle[aria-expanded="true"] ~ .right-rail .links-card:not([hidden]){display:block}
+}
+
 </style>
 </head>
 <body>
@@ -507,7 +538,7 @@ button:disabled{opacity:.6;cursor:wait}
 <noscript><style>.world-loader{display:none}</style><p>Turn on JavaScript to open Rem’s World.</p></noscript>
 <main class="sky">
 <header class="sky-header">
-<button type="button" class="add profile-toggle" aria-expanded="false" aria-controls="world-cards">Profile</button>
+<button type="button" class="add profile-toggle" aria-expanded="false" aria-controls="world-cards links-card">Profile</button>
 <div class="world-cards" id="world-cards">
 <aside class="about-card" aria-labelledby="about-heading">
 <h2 id="about-heading" class="about-bar">About me <span class="about-star" aria-hidden="true">✦</span></h2>
@@ -524,12 +555,19 @@ button:disabled{opacity:.6;cursor:wait}
 </aside>
 </div>
 <nav class="breadcrumb" aria-label="Bubble path"><ol></ol></nav>
+<div class="right-rail">
 <div class="site-tools" role="group" aria-label="Site controls">
 <button class="open-settings" type="button">Settings</button>
 <button class="add fit-view" type="button" aria-pressed="false" hidden>Fit view</button>
 <button class="add arrange-view" type="button" hidden>Auto-arrange</button>
 <button class="add account" type="button">Sign in</button>
 <button class="motion" type="button" aria-label="Pause animation" title="Pause animation" hidden></button>
+</div>
+<aside class="about-card links-card" id="links-card" aria-labelledby="links-heading" hidden>
+<h2 id="links-heading" class="about-bar">My links <button type="button" class="links-edit" aria-label="Edit links" title="Edit links" hidden></button></h2>
+<ul class="links-list" hidden></ul>
+<button type="button" class="links-empty">Add a link</button>
+</aside>
 </div>
 </header>
 <p class="cloud-status" role="status" aria-atomic="true"></p>
@@ -2154,7 +2192,20 @@ new ResizeObserver(applyBubblePositions).observe(map);
 renderBubbles();
 </script>
 
+<dialog class="editor links-dialog" aria-labelledby="links-editor-title">
+<form>
+<h2 id="links-editor-title">My links</h2>
+<div class="links-draft"></div>
+<button type="button" class="add link-add">Add another link</button>
+<p class="feedback" role="status"></p>
+<div class="editor-actions">
+<button type="button" class="cancel links-cancel">Cancel</button>
+<button type="submit" class="save">Save links</button>
+</div>
+</form>
+</dialog>
 <script src="world-preferences.js" defer></script>
+<script src="links-panel.js" defer></script>
 <script src="center-settings.js" defer></script>
 <script src="music-player.js" defer></script>
 <script src="world-loader.js" defer></script>
