@@ -221,9 +221,9 @@ button:disabled{opacity:.6;cursor:wait}
 .music-player[data-moving] iframe{pointer-events:none}
 
 .world-cards{display:grid;gap:.55rem}
-.reading-book{display:flex;align-items:center;gap:.55rem;width:100%;text-align:left;padding:.52rem .6rem;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.reading-book{display:grid;justify-items:start;gap:.55rem;width:100%;text-align:left;padding:.52rem .6rem;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer}
 .reading-book:hover{background:#fffc}
-.reading-book img{width:2.55rem;height:3.3rem;object-fit:cover;border-radius:.19rem;box-shadow:1px 2px 4px #54396a38}
+.reading-book img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:.32rem;box-shadow:1px 2px 4px #54396a38}
 .reading-label{display:grid;gap:.12rem;min-width:0;overflow-wrap:anywhere}
 .reading-title{font:600 .82rem/1.24 system-ui,sans-serif}
 .reading-author{color:#6a537f;font:.74rem/1.25 system-ui,sans-serif}
@@ -233,11 +233,23 @@ button:disabled{opacity:.6;cursor:wait}
 .book-result small{display:block;color:#695483;font-size:.8rem}
 
 .profile-stamp[hidden]{display:none}
-.profile-stamp{display:block;position:relative;width:4.65rem;aspect-ratio:4/5;margin:.7rem auto .08rem;padding:.37rem;isolation:isolate;background:#fff8f5;box-shadow:0 2px 6px #795aa33b}
+.profile-stamp{display:block;position:relative;width:calc(100% - 1.5rem);aspect-ratio:1;margin:.75rem auto .15rem;padding:.37rem;isolation:isolate;background:#fff8f5;box-shadow:0 2px 6px #795aa33b}
 .profile-stamp::before{content:"";position:absolute;inset:-.15rem;z-index:-1;background:radial-gradient(circle,#fff8f5 67%,transparent 71%) 0 0/.38rem .38rem}
 .profile-stamp img{display:block;width:100%;height:100%;object-fit:cover;border:1px solid #b795c58c}
 .profile-preview{display:block;width:4rem;height:4rem;margin:0 0 .5rem;border-radius:.45rem;object-fit:cover}
 .profile-remove{margin:0 0 .75rem}
+
+.site-tools .motion{display:grid;place-items:center;width:1.9rem;padding:.25rem}
+.motion::before{content:"";width:.66rem;height:.78rem;background:linear-gradient(to right,currentColor 0 33%,transparent 33% 67%,currentColor 67% 100%);border-radius:.07rem}
+.motion.is-paused::before{background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%);border-radius:0}
+.backup-options{border:0;border-top:1px solid #9d81ba55;margin:1rem 0;padding:.7rem 0 0}
+.backup-options legend{padding:0 .35rem 0 0;font-weight:600}
+.backup-actions{display:flex;flex-wrap:wrap;gap:.4rem}
+.backup-actions button{font-size:.85rem}
+.music-player .load-media{position:relative;color:#664588;background:linear-gradient(135deg,#fff5fc,#e9dcf9);box-shadow:inset 0 1px 0 #fff,0 2px 5px #906cb331;font-size:1.02rem}
+.load-media span{transform:rotate(-11deg)}
+.load-media::after{content:"";pointer-events:none;position:absolute;top:.27rem;right:.28rem;width:.51rem;aspect-ratio:1;background:#9c73c0;clip-path:polygon(50% 0,65% 35%,100% 50%,65% 65%,50% 100%,35% 65%,0 50%,35% 35%)}
+.music-player .load-media:hover{background:#f7e7ff}
 </style>
 </head>
 <body>
@@ -261,9 +273,7 @@ button:disabled{opacity:.6;cursor:wait}
 <div class="site-tools" role="group" aria-label="Site controls">
 <button class="open-settings" type="button">Settings</button>
 <button class="add account" type="button">Sign in</button>
-<button class="add import-file" type="button" hidden>Import bubbles</button>
-<button class="add import-local" type="button" hidden>Import this browser’s bubbles</button>
-<button class="motion" type="button" hidden>Pause animation</button>
+<button class="motion" type="button" aria-label="Pause animation" title="Pause animation" hidden></button>
 </div>
 </header>
 <div class="clouds" aria-hidden="true"></div>
@@ -290,7 +300,6 @@ button:disabled{opacity:.6;cursor:wait}
 
 
 
-<input class="bubble-file" type="file" accept=".json,application/json" hidden>
 </div>
 <p class="cloud-status" role="status"></p>
 </div>
@@ -301,7 +310,7 @@ button:disabled{opacity:.6;cursor:wait}
 <form>
 <label for="music-url">Music</label>
 <input id="music-url" name="url" type="url" maxlength="2048" inputmode="url" autocomplete="off" spellcheck="false" placeholder="YouTube or audio link" required>
-<button type="submit" class="add media-icon" aria-label="Load link" title="Load link">→</button>
+<button type="submit" class="add media-icon load-media" aria-label="Load link" title="Load link"><span aria-hidden="true">➜</span></button>
 </form>
 <audio controls preload="none" aria-label="Audio playback"></audio>
 <div class="music-video" hidden>
@@ -383,6 +392,32 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 </div>
 </form>
 </dialog>
+<dialog class="editor settings-dialog" aria-labelledby="settings-title">
+<form>
+<h2 id="settings-title">Settings</h2>
+<label>Center bubble title<input name="centerTitle" maxlength="40" required></label>
+<label>About me<textarea name="aboutText" maxlength="180"></textarea></label>
+<label>Profile photo<input name="profilePhoto" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp"></label>
+<img class="profile-preview" alt="Profile photo preview" hidden>
+<button type="button" class="cancel profile-remove" hidden>Remove photo</button>
+<fieldset class="backup-options" hidden>
+<legend>Bubble backup</legend>
+<div class="backup-actions">
+<button class="add import-file" type="button" hidden>Import bubbles</button>
+<button class="add import-local" type="button" hidden>Import this browser’s bubbles</button>
+<button class="add export-cloud" type="button">Export bubbles</button>
+</div>
+<input class="bubble-file" type="file" accept=".json,application/json" hidden>
+<p class="feedback backup-feedback" role="status"></p>
+</fieldset>
+<p class="feedback" role="status"></p>
+<div class="editor-actions">
+<button class="cancel reset-title media-icon" type="button" aria-label="Reset title" title="Reset title">↺</button>
+<button class="cancel close-settings" type="button">Cancel</button>
+<button class="save" type="submit">Save settings</button>
+</div>
+</form>
+</dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const sky = document.querySelector(".sky");
@@ -391,7 +426,10 @@ motionButton.hidden = false;
 motionButton.addEventListener("click", () => {
   const pause = sky.dataset.motion !== "paused";
   sky.dataset.motion = pause ? "paused" : "playing";
-  motionButton.textContent = pause ? "Play animation" : "Pause animation";
+  const label = pause ? "Play animation" : "Pause animation";
+  motionButton.classList.toggle("is-paused", pause);
+  motionButton.setAttribute("aria-label", label);
+  motionButton.title = label;
   queueConnections();
 });
 
@@ -421,6 +459,10 @@ const accountButton = document.querySelector(".account");
 const importButton = document.querySelector(".import-file");
 const importLocal = document.querySelector(".import-local");
 const fileInput = document.querySelector(".bubble-file");
+const backupOptions = document.querySelector(".backup-options");
+const backupFeedback = backupOptions.querySelector(".backup-feedback");
+const exportCloud = backupOptions.querySelector(".export-cloud");
+const settingsDialog = document.querySelector(".settings-dialog");
 const cloudStatus = document.querySelector(".cloud-status");
 const login = document.querySelector(".login");
 const loginForm = login.querySelector("form");
@@ -437,6 +479,7 @@ function readLocalBubbles() {
 
 function setControls() {
   addButton.hidden = !cloudReady;
+  backupOptions.hidden = !cloudReady;
   importButton.hidden = !cloudReady;
   importLocal.hidden = !cloudReady || !readLocalBubbles()?.length;
   accountButton.textContent = activeUser ? "Sign out" : "Sign in";
@@ -552,6 +595,7 @@ async function importBubbles(entries) {
     }
     entries.forEach(entry => depth(entry));
     const used = new Map();
+    const existingIds = new Set(bubbles.map(bubble => bubble.id));
     const importTime = Date.now();
     const records = await Promise.all(entries.map(async (entry, index) => {
       const {title, body, image_data} = entry;
@@ -566,7 +610,7 @@ async function importBubbles(entries) {
       bytes[6] = (bytes[6] & 15) | 128;
       bytes[8] = (bytes[8] & 63) | 128;
       const hex = Array.from(bytes, x => x.toString(16).padStart(2, "0")).join("");
-      const id = hex.replace(/^(........)(....)(....)(....)(............)$/, (_all, a, b, c, d, e) => [a,b,c,d,e].join("-"));
+      const id = existingIds.has(entry.id) ? entry.id : hex.replace(/^(........)(....)(....)(....)(............)$/, (_all, a, b, c, d, e) => [a,b,c,d,e].join("-"));
       return {entry, row:{id, user_id:userId, title, body, image_data:image_data ?? null,
         is_group:!!entry.is_group, parent_id:null, book_author:typeof entry.book_author === "string" ? entry.book_author.slice(0,120) : null, position_x:validPosition(entry.position_x), position_y:validPosition(entry.position_y), created_at:new Date(importTime + index).toISOString()}};
     }));
@@ -603,11 +647,31 @@ async function importBubbles(entries) {
 }
 
 importButton.addEventListener("click", () => fileInput.click());
-importLocal.addEventListener("click", () => importBubbles(readLocalBubbles()));
+importLocal.addEventListener("click", () => {
+  const local = readLocalBubbles();
+  settingsDialog.close();
+  importBubbles(local);
+});
+exportCloud.addEventListener("click", () => {
+  if (!cloudReady) return;
+  if (!bubbles.length) {
+    backupFeedback.textContent = "There are no bubbles to export yet.";
+    return;
+  }
+  const file = new Blob([JSON.stringify(bubbles, null, 2)], {type:"application/json"});
+  const url = URL.createObjectURL(file);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "rems-world-bubbles.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  backupFeedback.textContent = "Bubble backup downloaded.";
+});
 fileInput.addEventListener("change", async () => {
   const file = fileInput.files[0];
   fileInput.value = "";
   if (!file) return;
+  settingsDialog.close();
   try {
     if (file.size > 20_000_000) throw new Error("File too large");
     await importBubbles(JSON.parse(await file.text()));
@@ -1379,22 +1443,7 @@ dropForm.addEventListener("submit", event => {
 new ResizeObserver(applyBubblePositions).observe(map);
 renderBubbles();
 </script>
-<dialog class="editor settings-dialog" aria-labelledby="settings-title">
-<form>
-<h2 id="settings-title">Settings</h2>
-<label>Center bubble title<input name="centerTitle" maxlength="40" required></label>
-<label>About me<textarea name="aboutText" maxlength="180"></textarea></label>
-<label>Profile photo<input name="profilePhoto" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp"></label>
-<img class="profile-preview" alt="Profile photo preview" hidden>
-<button type="button" class="cancel profile-remove" hidden>Remove photo</button>
-<p class="feedback" role="status"></p>
-<div class="editor-actions">
-<button class="cancel reset-title media-icon" type="button" aria-label="Reset title" title="Reset title">↺</button>
-<button class="cancel close-settings" type="button">Cancel</button>
-<button class="save" type="submit">Save settings</button>
-</div>
-</form>
-</dialog>
+
 <script src="world-preferences.js" defer></script>
 <script src="center-settings.js" defer></script>
 <script src="music-player.js" defer></script>

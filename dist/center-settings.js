@@ -7,7 +7,7 @@
   const form = dialog.querySelector("form");
   const field = form.elements.namedItem("centerTitle");
   const bio = form.elements.namedItem("aboutText");
-  const feedback = form.querySelector(".feedback");
+  const feedback = form.querySelector(".feedback:not(.backup-feedback)");
   const submit = form.querySelector(".save");
   const defaults = worldPreferences.defaults;
   const stamp = document.querySelector(".profile-stamp");
@@ -82,6 +82,7 @@
     photoChanged = false;
     showPreview();
     feedback.textContent = "";
+    dialog.querySelector(".backup-feedback").textContent = "";
     dialog.showModal();
     field.select();
   });
