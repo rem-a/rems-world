@@ -307,6 +307,38 @@ button:disabled{opacity:.6;cursor:wait}
 @keyframes loader-ring{0%,25%{transform:scale(.8);opacity:0}45%{opacity:.9}100%{transform:scale(1.8);opacity:0}}
 @keyframes loader-reveal{0%,36%{opacity:1}100%{opacity:0}}
 
+
+.editor .theme-field{display:flex;align-items:center;gap:.55rem}
+.editor .theme-field input{width:auto;accent-color:#8760ad}
+:root[data-theme="dark"]{color-scheme:dark;--night-ink:#f2e9ff;--night-muted:#d7c5ef;--night-border:#776498;--night-button:#473767;--night-hover:#5d477e}
+[data-theme="dark"] body{background:#17142d;color:var(--night-ink)}
+[data-theme="dark"] :is(.sky,.world-loader){background:radial-gradient(ellipse at 12% 22%,#482d60 0%,transparent 54%),radial-gradient(ellipse at 90% 26%,#243a58 0%,transparent 55%),radial-gradient(ellipse at 76% 95%,#482a58 0%,transparent 48%),linear-gradient(145deg,#1f1837,#211d3c 56%,#141d35);color:var(--night-ink)}
+[data-theme="dark"] .clouds{opacity:.13}
+[data-theme="dark"] .orb{border-color:#e0caff7d;background:radial-gradient(ellipse at 33% 22%,#cbb5ff65,transparent 33%),radial-gradient(ellipse at 68% 72%,#9d5fae55,transparent 57%),radial-gradient(circle,#241d3a70 43%,#a98ddd4d 67%,#e4d3ff76 73%),conic-gradient(from 25deg,#76599b,#396c83,#615d90,#7e497f,#584b83,#3b637a,#76599b);box-shadow:inset 5px 4px 18px #ebdbff45,inset -7px -7px 20px #d3b7ff63,0 0 28px #bc9af239,0 14px 55px #100e2680}
+[data-theme="dark"] .favorite:hover{border-color:#eee0ff;box-shadow:inset 0 0 24px #dcc6ff65,0 0 24px #c6a6ff7f}
+[data-theme="dark"] .hero h1{color:#fff4ff;text-shadow:0 2px 5px #231332,0 0 18px #e0b3ff50}
+[data-theme="dark"] :is(.favorite,.favorite-title,.favorite.group .favorite-title,.site-tools button){color:var(--night-ink)}
+[data-theme="dark"] :is(.favorite-count,.reading-author,.book-result small,.cloud-status,.feedback,.music-player [role=status]){color:var(--night-muted)}
+[data-theme="dark"] .favorite.has-photo .favorite-title{color:#fff}
+[data-theme="dark"] :is(.about-card,.editor,.music-player){color:var(--night-ink);border-color:var(--night-border);background:linear-gradient(145deg,#34274f,#272843);box-shadow:0 8px 28px #0d0a2266}
+[data-theme="dark"] .music-player[data-video]{background:linear-gradient(145deg,#34274f,#272843)}
+[data-theme="dark"] .about-bar{color:var(--night-ink);border-color:var(--night-border);background:linear-gradient(90deg,#544172,#51385c)}
+[data-theme="dark"] .about-star{color:#e4b8ff}
+[data-theme="dark"] .profile-stamp,[data-theme="dark"] .profile-stamp::before{--stamp-night:#e9d7ee}
+[data-theme="dark"] .profile-stamp{background:var(--stamp-night)}
+[data-theme="dark"] .profile-stamp::before{background:radial-gradient(circle,var(--stamp-night) 67%,transparent 71%) 0 0/.38rem .38rem}
+[data-theme="dark"] :is(.add,.cancel,.save,.movie-result,.motion){color:var(--night-ink);border-color:var(--night-border);background:var(--night-button)}
+[data-theme="dark"] :is(.add,.cancel,.save,.movie-result,.reading-book):hover{background:var(--night-hover)}
+[data-theme="dark"] .site-tools button,[data-theme="dark"] .group-controls button,[data-theme="dark"] .music-video-actions button:not(.video-resize),[data-theme="dark"] .music-player .clear-media-link{background:transparent}
+[data-theme="dark"] :is(.editor input,.editor textarea,.music-player input){background:#1c1932;border-color:var(--night-border);color:var(--night-ink)}
+[data-theme="dark"] .music-player input::placeholder{color:#c8b4dd}
+[data-theme="dark"] :is(.music-player label,.music-video-actions){color:var(--night-ink)}
+[data-theme="dark"] .music-player audio::-webkit-media-controls-panel{background:#d8c8eb}
+[data-theme="dark"] .music-player .load-media{background:#654982;box-shadow:inset 0 1px 0 #af8cd788}
+[data-theme="dark"] .load-media::after{background:#f0c9ff}
+[data-theme="dark"] .editor::backdrop{background:#120c26aa}
+[data-theme="dark"] :focus-visible{outline-color:#e0b6ff}
+
 </style>
 </head>
 <body>
@@ -461,6 +493,7 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 <dialog class="editor settings-dialog" aria-labelledby="settings-title">
 <form>
 <h2 id="settings-title">Settings</h2>
+<label class="theme-field"><input name="darkTheme" type="checkbox"> Dark theme</label>
 <label>Center bubble title<input name="centerTitle" maxlength="40" required></label>
 <label>About me<textarea name="aboutText" maxlength="180"></textarea></label>
 <label>Profile photo<input name="profilePhoto" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp"></label>
@@ -1135,7 +1168,7 @@ function drawConnections() {
   context.setTransform(ratio, 0, 0, ratio, 0, 0);
   context.clearRect(0, 0, rect.width, rect.height);
   context.lineWidth = 1.5;
-  context.strokeStyle = "rgba(118, 85, 146, .37)";
+  context.strokeStyle = document.documentElement.dataset.theme === "dark" ? "rgba(217, 185, 255, .52)" : "rgba(118, 85, 146, .37)";
   const center = element => {
     const box = element.getBoundingClientRect();
     return [box.left + box.width / 2 - rect.left, box.top + box.height / 2 - rect.top];

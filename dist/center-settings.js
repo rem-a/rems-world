@@ -10,6 +10,11 @@
   const feedback = form.querySelector(".feedback:not(.backup-feedback)");
   const submit = form.querySelector(".save");
   const defaults = worldPreferences.defaults;
+  const darkTheme = form.elements.namedItem("darkTheme");
+  const root = document.documentElement;
+  const themeColor = document.querySelector('meta[name="theme-color"]');
+  let savedTheme = "light";
+  let openedTheme = "light";
   const stamp = document.querySelector(".profile-stamp");
   const stampImage = stamp.querySelector("img");
   const photoInput = form.elements.namedItem("profilePhoto");
@@ -69,6 +74,13 @@
     const length = Array.from(values.world_title).length;
     heading.style.setProperty("--title-scale", Math.max(.58, Math.min(1, 15 / length)));
     about.textContent = values.about_me;
+    const nextTheme = values.theme === "dark" ? "dark" : "light";
+    if (savedTheme !== nextTheme) {
+      root.dataset.theme = nextTheme;
+      themeColor?.setAttribute("content", nextTheme === "dark" ? "#1f1837" : "#ede3fa");
+      queueConnections();
+    }
+    savedTheme = nextTheme;
     savedPhoto = validPhoto(values.profile_image) ? values.profile_image : null;
     setPicture(stamp, stampImage, savedPhoto);
   });
@@ -76,6 +88,8 @@
   trigger.addEventListener("click", () => {
     field.value = heading.textContent;
     bio.value = about.textContent;
+    openedTheme = savedTheme;
+    darkTheme.checked = openedTheme === "dark";
     photoRevision++;
     photoInput.value = "";
     draftPhoto = savedPhoto;
@@ -113,6 +127,8 @@
     try {
       const patch = {world_title:title, about_me:aboutValue};
       if (photoChanged) patch.profile_image = draftPhoto;
+      const theme = darkTheme.checked ? "dark" : "light";
+      if (theme !== openedTheme) patch.theme = theme;
       await worldPreferences.save(patch);
       dialog.close();
     } catch (error) {
