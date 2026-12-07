@@ -22,9 +22,23 @@
       retry.hidden = false;
       return;
     }
-    world.inert = false;
-    world.removeAttribute("aria-busy");
-    cover.hidden = true;
+    function reveal() {
+      cover.hidden = true;
+      world.inert = false;
+      world.removeAttribute("aria-busy");
+    }
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      reveal();
+      return;
+    }
+    cover.dataset.loaded = "";
+    status.textContent = "Ready";
+    const fallback = setTimeout(reveal, 650);
+    cover.addEventListener("animationend", event => {
+      if (event.target !== cover || event.animationName !== "loader-reveal") return;
+      clearTimeout(fallback);
+      reveal();
+    });
   }
 
   async function check() {
