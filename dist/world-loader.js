@@ -5,6 +5,8 @@
   const cover = document.querySelector(".world-loader");
   const status = cover.querySelector(".loader-status");
   const retry = cover.querySelector(".loader-retry");
+  const visibleSince = performance.now();
+  const minimumVisibleTime = 625;
   let finished = false;
   let checking = false;
   world.inert = true;
@@ -26,10 +28,6 @@
       cover.hidden = true;
       world.inert = false;
       world.removeAttribute("aria-busy");
-    }
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      reveal();
-      return;
     }
     cover.dataset.loaded = "";
     status.textContent = "Ready";
@@ -53,6 +51,8 @@
     try {
       const images = Array.from(world.querySelectorAll('img[src^="data:image/"]:not([hidden])'));
       await Promise.all([document.fonts?.ready, ...images.map(image => image.decode())]);
+      const remaining = minimumVisibleTime - (performance.now() - visibleSince);
+      if (remaining > 0) await new Promise(resolve => setTimeout(resolve, remaining));
       finish();
     } catch {
       finish("A saved image couldn’t load. Try opening your world again.");
