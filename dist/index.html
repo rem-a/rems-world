@@ -159,6 +159,12 @@ button:disabled{opacity:.6;cursor:wait}
 .movie-result img{width:2.15rem;height:3rem;object-fit:cover;border-radius:.28rem}
 .movie-credits{margin-top:.55rem;font-size:.8rem}
 .movie-credits img{display:block;width:4.5rem;margin:.4rem 0}
+
+.favorite{touch-action:none;user-select:none;translate:var(--drag-x,0px) var(--drag-y,0px)}
+@media(pointer:fine){.favorite:not(:disabled){cursor:grab}.favorite.is-dragging{cursor:grabbing}}
+.favorite.is-dragging{z-index:4;animation:none}
+.favorite.is-drop-target{outline:2px solid #fff;outline-offset:3px;box-shadow:inset 0 0 18px #fff,0 0 28px 8px #fff}
+.branch:has(.is-dragging){z-index:4}
 </style>
 </head>
 <body>
@@ -245,6 +251,17 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 </div>
 </form>
 </dialog>
+<dialog class="editor drop-editor" aria-labelledby="drop-title">
+<form>
+<h2 id="drop-title">Create a group</h2>
+<label>Group title<input name="groupName" maxlength="60" required></label>
+<p class="feedback" role="status"></p>
+<div class="editor-actions">
+<button class="cancel" type="button">Cancel</button>
+<button class="save" type="submit">Create group</button>
+</div>
+</form>
+</dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const sky = document.querySelector(".sky");
@@ -307,7 +324,7 @@ function setControls() {
 async function loadBubbles(userId) {
   const saved = [];
   for (let offset = 0; ; offset += 100) {
-    const {data, error} = await client.from("bubbles").select("id,title,body,image_data,parent_id,is_group")
+    const {data, error} = await client.from("bubbles").select("id,title,body,image_data,parent_id,is_group,position_x,position_y")
       .eq("user_id", userId).order("created_at").order("id").range(offset, offset + 99);
     if (error) throw error;
     saved.push(...data);
@@ -322,6 +339,7 @@ async function setUser(userId) {
   cloudReady = false;
   bubbles = [];
   if (editor.open) editor.close();
+  if (dropEditor.open) dropEditor.close();
   renderBubbles();
   setControls();
   cloudStatus.textContent = userId ? "Loading your bubbles…" : "";
@@ -375,6 +393,7 @@ loginForm.addEventListener("submit", async event => {
   }
 });
 
+function validPosition(value) { return typeof value === "number" && value >= 0 && value <= 1 ? value : null; }
 async function importBubbles(entries) {
   if (!cloudReady || importing) return;
   if (!Array.isArray(entries) || !entries.length || entries.length > 1000 ||
@@ -427,7 +446,7 @@ async function importBubbles(entries) {
       const hex = Array.from(bytes, x => x.toString(16).padStart(2, "0")).join("");
       const id = hex.replace(/^(........)(....)(....)(....)(............)$/, (_all, a, b, c, d, e) => [a,b,c,d,e].join("-"));
       return {entry, row:{id, user_id:userId, title, body, image_data:image_data ?? null,
-        is_group:!!entry.is_group, parent_id:null, created_at:new Date(importTime + index).toISOString()}};
+        is_group:!!entry.is_group, parent_id:null, position_x:validPosition(entry.position_x), position_y:validPosition(entry.position_y), created_at:new Date(importTime + index).toISOString()}};
     }));
     const ids = new Map(records.map(({entry, row}) => [entry.id, row.id]));
     const levels = new Map();
@@ -818,7 +837,7 @@ function renderBubbles() {
     branches[position % branches.length].append(button);
     bubbleButtons.push(button);
   });
-  queueConnections();
+  applyBubblePositions();
 }
 
 addButton.addEventListener("click", () => openEditor(null, addButton));
@@ -859,7 +878,7 @@ form.addEventListener("submit", async event => {
     const request = id
       ? table.update(entry).eq("id", id).eq("user_id", userId)
       : table.insert({...entry, user_id:userId});
-    const {data, error} = await request.select("id,title,body,image_data,parent_id,is_group").single();
+    const {data, error} = await request.select("id,title,body,image_data,parent_id,is_group,position_x,position_y").single();
     if (error) throw error;
     if (activeUser !== userId) return;
     const index = id ? bubbles.findIndex(bubble => bubble.id === id) : bubbles.length;
@@ -884,7 +903,196 @@ if (client) {
   cloudStatus.textContent = "Couldn’t connect to Supabase. Reload to try again.";
 }
 
-new ResizeObserver(queueConnections).observe(map);
+
+const dropEditor = document.querySelector(".drop-editor");
+const dropForm = dropEditor.querySelector("form");
+const groupName = dropForm.elements.namedItem("groupName");
+const dropFeedback = dropForm.querySelector(".feedback");
+const dropSave = dropForm.querySelector(".save");
+let drag = null;
+let pendingDrop = null;
+let movingBubble = false;
+let suppressClick = false;
+
+function placement(button, x, y, rect = map.getBoundingClientRect()) {
+  const width = button.offsetWidth;
+  const height = button.offsetHeight;
+  let left = 0;
+  let top = 0;
+  for (let el = button; el && el !== map; el = el.offsetParent) {
+    left += el.offsetLeft;
+    top += el.offsetTop;
+  }
+  button.style.setProperty("--drag-x", (x * Math.max(0, rect.width - width) - left) + "px");
+  button.style.setProperty("--drag-y", (y * Math.max(0, rect.height - height) - top) + "px");
+}
+
+function applyBubblePositions() {
+  const rect = map.getBoundingClientRect();
+  const positions = new Map(bubbles.map(bubble => [bubble.id, bubble]));
+  for (const button of bubbleButtons) {
+    const bubble = positions.get(button.dataset.bubbleId);
+    if (button === drag?.button) continue;
+    if (typeof bubble?.position_x === "number" && typeof bubble?.position_y === "number") {
+      placement(button, bubble.position_x, bubble.position_y, rect);
+    } else {
+      button.style.removeProperty("--drag-x");
+      button.style.removeProperty("--drag-y");
+    }
+  }
+  queueConnections();
+}
+
+function getDropTarget(x, y, source) {
+  for (const button of bubbleButtons) {
+    if (button === source) continue;
+    const box = button.getBoundingClientRect();
+    const dx = (x - box.left - box.width / 2) / (box.width / 2);
+    const dy = (y - box.top - box.height / 2) / (box.height / 2);
+    if (dx * dx + dy * dy <= 1) return button;
+  }
+  return null;
+}
+
+map.addEventListener("pointerdown", event => {
+  const button = event.target.closest(".favorite");
+  if (!button || !event.isPrimary || event.button !== 0 || movingBubble || importing || drag) return;
+  const box = button.getBoundingClientRect();
+  drag = {button, pointer:event.pointerId, startX:event.clientX, startY:event.clientY,
+    offsetX:event.clientX - box.left, offsetY:event.clientY - box.top, active:false, target:null};
+});
+
+window.addEventListener("pointermove", event => {
+  if (drag?.pointer !== event.pointerId) return;
+  if (!drag.active) {
+    if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 7) return;
+    drag.active = true;
+    drag.button.classList.add("is-dragging");
+    drag.button.setPointerCapture(event.pointerId);
+  }
+  const rect = map.getBoundingClientRect();
+  const fraction = (value, size) => Math.max(0, Math.min(1, value / Math.max(1, size)));
+  drag.x = fraction(event.clientX - drag.offsetX - rect.left, rect.width - drag.button.offsetWidth);
+  drag.y = fraction(event.clientY - drag.offsetY - rect.top, rect.height - drag.button.offsetHeight);
+  placement(drag.button, drag.x, drag.y, rect);
+  const target = getDropTarget(event.clientX, event.clientY, drag.button);
+  if (target !== drag.target) {
+    drag.target?.classList.remove("is-drop-target");
+    target?.classList.add("is-drop-target");
+    drag.target = target;
+  }
+  queueConnections();
+});
+
+map.addEventListener("click", event => {
+  if (suppressClick && event.target.closest(".favorite")) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+}, true);
+
+window.addEventListener("pointercancel", event => finishDrag(event, true));
+window.addEventListener("pointerup", event => finishDrag(event, false));
+
+function finishDrag(event, cancelled) {
+  if (drag?.pointer !== event.pointerId) return;
+  const finished = drag;
+  drag = null;
+  if (!finished.active) return;
+  suppressClick = true;
+  setTimeout(() => { suppressClick = false; }, 0);
+  finished.button.classList.remove("is-dragging");
+  finished.target?.classList.remove("is-drop-target");
+  if (cancelled || !cloudReady) {
+    applyBubblePositions();
+    return;
+  }
+  const source = bubbles.find(bubble => bubble.id === finished.button.dataset.bubbleId);
+  const target = bubbles.find(bubble => bubble.id === finished.target?.dataset.bubbleId);
+  if (!source) return;
+  if (!target) {
+    saveBubblePosition(source, finished.x, finished.y);
+    return;
+  }
+  applyBubblePositions();
+  if (target.is_group) {
+    groupBubbles(source.id, target.id, null);
+  } else {
+    pendingDrop = {source, target};
+    groupName.value = "";
+    dropFeedback.textContent = "";
+    dropEditor.showModal();
+    groupName.focus();
+  }
+}
+
+async function saveBubblePosition(bubble, x, y) {
+  const userId = activeUser;
+  movingBubble = true;
+  try {
+    const {error} = await client.from("bubbles").update({position_x:x, position_y:y})
+      .eq("user_id", userId).eq("id", bubble.id).select("id").single();
+    if (error) throw error;
+    if (activeUser !== userId) return;
+    bubble.position_x = x;
+    bubble.position_y = y;
+    cloudStatus.textContent = "Position saved.";
+  } catch {
+    if (activeUser === userId) cloudStatus.textContent = "Couldn’t save that position.";
+  } finally {
+    movingBubble = false;
+    applyBubblePositions();
+  }
+}
+
+async function groupBubbles(sourceId, targetId, name) {
+  const userId = activeUser;
+  movingBubble = dropSave.disabled = true;
+  try {
+    const {data:destination, error} = await client.rpc("group_bubbles", {
+      source_id:sourceId, target_id:targetId, group_title:name
+    });
+    if (error) throw error;
+    const saved = await loadBubbles(userId);
+    if (activeUser !== userId) return;
+    bubbles = saved;
+    if (dropEditor.open) dropEditor.close();
+    renderBubbles();
+    (bubbleButtons.find(button => button.dataset.bubbleId === destination) ?? addButton).focus();
+    cloudStatus.textContent = name ? "Group created." : "Bubble moved into the group.";
+  } catch {
+    if (activeUser !== userId) return;
+    const message = "Couldn’t finish grouping. Reload to check your bubbles before trying again.";
+    if (dropEditor.open) dropFeedback.textContent = message;
+    else cloudStatus.textContent = message;
+  } finally {
+    movingBubble = dropSave.disabled = false;
+  }
+}
+
+dropForm.querySelector(".cancel").addEventListener("click", () => {
+  if (!movingBubble) dropEditor.close();
+});
+dropEditor.addEventListener("cancel", event => {
+  if (movingBubble) event.preventDefault();
+});
+dropEditor.addEventListener("close", () => {
+  if (!movingBubble) bubbleButtons.find(button => button.dataset.bubbleId === pendingDrop?.source.id)?.focus();
+  pendingDrop = null;
+});
+dropForm.addEventListener("submit", event => {
+  event.preventDefault();
+  if (!pendingDrop || movingBubble) return;
+  const name = groupName.value.trim();
+  if (!name) {
+    dropFeedback.textContent = "Give this group a title.";
+    groupName.focus();
+    return;
+  }
+  groupBubbles(pendingDrop.source.id, pendingDrop.target.id, name);
+});
+
+new ResizeObserver(applyBubblePositions).observe(map);
 renderBubbles();
 </script>
 <dialog class="editor settings-dialog" aria-labelledby="settings-title">
