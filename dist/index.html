@@ -612,6 +612,7 @@ button:disabled{opacity:.6;cursor:wait}
 .viewer-author{margin:0 0 .7rem;color:inherit;opacity:.78;font:.92rem/1.3 system-ui,sans-serif}
 .viewer-note{margin:.4rem 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 
+.attached-cover-note{margin:0;opacity:.78;font:.8rem/1.35 system-ui,sans-serif}
 </style>
 <link rel="stylesheet" href="world-aesthetics.css">
 </head>
@@ -729,7 +730,8 @@ button:disabled{opacity:.6;cursor:wait}
 <label><input type="radio" name="bubbleContent" value="image">Image</label>
 </div>
 </fieldset>
-<label class="note-field">Note<textarea name="body" maxlength="4000"></textarea></label>
+<label class="note-field">Note<textarea name="body" maxlength="4000" aria-describedby="attached-cover-note"></textarea></label>
+<p id="attached-cover-note" class="attached-cover-note" hidden>The image stays on your bubble. Your note appears in its preview.</p>
 <div class="image-panel" hidden>
 <img class="photo-preview" alt="Bubble image preview" hidden>
 <div class="photo-actions">
@@ -1198,6 +1200,7 @@ const photoInput = form.elements.namedItem("photo");
 const photoPreview = form.querySelector(".photo-preview");
 const photoClear = form.querySelector(".photo-clear");
 const noteField = form.querySelector(".note-field");
+const coverNote = form.querySelector(".attached-cover-note");
 const contentFields = form.querySelector(".content-fields");
 const noteMode = form.querySelector('[name="bubbleContent"][value="note"]');
 const imageMode = form.querySelector('[name="bubbleContent"][value="image"]');
@@ -1214,9 +1217,9 @@ function validPhoto(value) {
     /^data:image\/jpeg;base64,[a-z0-9+/]+={0,2}$/i.test(value);
 }
 
-function setPhoto(value) {
+function setPhoto(value, selectImage = true) {
   photoData = validPhoto(value) ? value : null;
-  if (photoData) imageMode.checked = true;
+  if (photoData && selectImage) imageMode.checked = true;
   updateGroupEditor();
   if (photoData) photoPreview.src = photoData;
   else photoPreview.removeAttribute("src");
@@ -1291,6 +1294,7 @@ function updateGroupEditor() {
   const group = groupToggle.checked;
   contentFields.hidden = catalogOptions.hidden = group;
   noteField.hidden = group || imageMode.checked;
+  coverNote.hidden = noteField.hidden || !photoData;
   imagePanel.hidden = group || !imageMode.checked;
   photoPreview.hidden = photoClear.hidden = !photoData;
   photoPickerLabel.textContent = photoData ? "Replace image" : "Choose image";
@@ -1666,7 +1670,7 @@ function openEditor(index, trigger) {
   noteMode.checked = true;
   resetMovieLookup();
   resetBookEditor(bubble);
-  setPhoto(bubble?.image_data);
+  setPhoto(bubble?.image_data, !bubble?.body);
   feedback.textContent = "";
   editor.showModal();
   title.focus();
@@ -1832,8 +1836,8 @@ form.addEventListener("submit", async event => {
   const entry = {
     title:name, is_group:group,
     parent_id:existing ? existing.parent_id ?? null : currentParent,
-    body:group || imageMode.checked ? "" : body.value.trim(),
-    image_data:!group && imageMode.checked ? photoData : null,
+    body:group ? "" : body.value.trim(),
+    image_data:group ? null : photoData,
     book_author:group ? null : bookAuthor.value.trim() || null
   };
   const updateReading = !group && readingToggle.checked;
