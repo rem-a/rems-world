@@ -593,6 +593,7 @@ button:disabled{opacity:.6;cursor:wait}
 [data-theme="dark"] .site-tools .toolbar-popover button:hover{background:#594276}
 
 </style>
+<link rel="stylesheet" href="world-aesthetics.css">
 </head>
 <body>
 <div class="world-loader">
@@ -822,6 +823,18 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 </div>
 </div>
 </div>
+<details class="aesthetic-options">
+<summary>Site aesthetic <span class="aesthetic-current"></span></summary>
+<fieldset class="aesthetic-grid" aria-label="Site aesthetic">
+<label class="aesthetic-choice"><input name="aesthetic" type="radio" value="bubbles" checked><span class="aesthetic-swatch swatch-bubbles" aria-hidden="true"></span><span>Pastel bubbles</span></label>
+<label class="aesthetic-choice"><input name="aesthetic" type="radio" value="cherry"><span class="aesthetic-swatch swatch-cherry" aria-hidden="true"></span><span>Cherry Red & Cream</span></label>
+<label class="aesthetic-choice"><input name="aesthetic" type="radio" value="scrapbook"><span class="aesthetic-swatch swatch-scrapbook" aria-hidden="true"></span><span>Vintage Scrapbook</span></label>
+<label class="aesthetic-choice"><input name="aesthetic" type="radio" value="video-store"><span class="aesthetic-swatch swatch-video-store" aria-hidden="true"></span><span>Indie Video Store</span></label>
+<label class="aesthetic-choice"><input name="aesthetic" type="radio" value="botanical"><span class="aesthetic-swatch swatch-botanical" aria-hidden="true"></span><span>Botanical Field Journal</span></label>
+<label class="aesthetic-choice"><input name="aesthetic" type="radio" value="midnight"><span class="aesthetic-swatch swatch-midnight" aria-hidden="true"></span><span>Midnight Constellation</span></label>
+<label class="aesthetic-choice"><input name="aesthetic" type="radio" value="retro"><span class="aesthetic-swatch swatch-retro" aria-hidden="true"></span><span>Retro Personal Homepage</span></label>
+</fieldset>
+</details>
 <details class="backup-options" hidden>
 <summary>Bubble backup</summary>
 <div class="backup-actions">
@@ -1522,6 +1535,14 @@ function queueConnections() {
   if (!connectionFrame) connectionFrame = requestAnimationFrame(drawConnections);
 }
 
+let wirePalette = "";
+let wireColor = "";
+
+function hasCardAesthetic() {
+  const aesthetic = document.documentElement.dataset.aesthetic;
+  return !!aesthetic && aesthetic !== "bubbles";
+}
+
 function drawConnections() {
   connectionFrame = 0;
   const rect = map.getBoundingClientRect();
@@ -1538,7 +1559,15 @@ function drawConnections() {
   context.setTransform(ratio, 0, 0, ratio, 0, 0);
   context.clearRect(0, 0, rect.width, rect.height);
   context.lineWidth = 1.5;
-  context.strokeStyle = document.documentElement.dataset.theme === "dark" ? "rgba(217, 185, 255, .52)" : "rgba(118, 85, 146, .37)";
+  const root = document.documentElement;
+  const cards = hasCardAesthetic();
+  const palette = (root.dataset.aesthetic ?? "bubbles") + "|" + (root.dataset.theme ?? "light");
+  if (palette !== wirePalette) {
+    wirePalette = palette;
+    wireColor = (cards ? getComputedStyle(root).getPropertyValue("--wire").trim() : "") ||
+      (root.dataset.theme === "dark" ? "rgba(217, 185, 255, .52)" : "rgba(118, 85, 146, .37)");
+  }
+  context.strokeStyle = wireColor;
   const center = element => {
     const box = element.getBoundingClientRect();
     return [box.left + box.width / 2 - rect.left, box.top + box.height / 2 - rect.top];
@@ -1549,8 +1578,13 @@ function drawConnections() {
     const distance = Math.hypot(endX - x, endY - y) || 1;
     const dx = (endX - x) / distance;
     const dy = (endY - y) / distance;
-    const start = hero.offsetWidth * fitScale * .49;
-    const end = bubble.offsetWidth * fitScale * .49;
+    const edge = element => {
+      if (!cards) return element.offsetWidth * fitScale * .49;
+      if (!dx && !dy) return 0;
+      return Math.min(element.offsetWidth / Math.abs(dx), element.offsetHeight / Math.abs(dy)) * fitScale * .49;
+    };
+    const start = edge(hero);
+    const end = edge(bubble);
     const fromX = x + dx * start;
     const fromY = y + dy * start;
     const toX = endX - dx * end;
@@ -1845,12 +1879,13 @@ function applyBubblePositions() {
 }
 
 function getDropTarget(x, y, source) {
+  const cards = hasCardAesthetic();
   for (const button of bubbleButtons) {
     if (button === source) continue;
     const box = button.getBoundingClientRect();
     const dx = (x - box.left - box.width / 2) / (box.width / 2);
     const dy = (y - box.top - box.height / 2) / (box.height / 2);
-    if (dx * dx + dy * dy <= 1) return button;
+    if (cards ? Math.abs(dx) <= 1 && Math.abs(dy) <= 1 : dx * dx + dy * dy <= 1) return button;
   }
   return null;
 }

@@ -9,9 +9,10 @@ const worldPreferences = (() => {
     currently_reading_id:null,
     profile_image:null,
     theme:"light",
-    links:[]
+    links:[],
+    aesthetic:"bubbles"
   };
-  const fields = "world_title,about_me,media_url,video_offset,video_width,currently_reading_id,profile_image,theme,links";
+  const fields = "world_title,about_me,media_url,video_offset,video_width,currently_reading_id,profile_image,theme,links,aesthetic";
   const migrationKey = "rems-world:appearance-migrated:v1";
   const listeners = new Set();
   let owner = null;

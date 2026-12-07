@@ -11,6 +11,12 @@
   const submit = form.querySelector(".save");
   const defaults = worldPreferences.defaults;
   const themeToggle = document.querySelector(".theme-toggle");
+  const aestheticOptions = form.querySelector(".aesthetic-options");
+  const aestheticLabel = aestheticOptions.querySelector(".aesthetic-current");
+  const aestheticChoices = Array.from(form.querySelectorAll('[name="aesthetic"]'));
+  const aesthetics = new Map(aestheticChoices.map(choice => [choice.value, choice.closest("label").lastElementChild.textContent]));
+  let savedAesthetic = "bubbles";
+  let openedAesthetic = "bubbles";
   const profilePickerLabel = form.querySelector(".profile-picker-label");
   const root = document.documentElement;
   const themeColor = document.querySelector('meta[name="theme-color"]');
@@ -72,10 +78,30 @@
   });
 
 
+  function updateThemeColor() {
+    const base = getComputedStyle(root).getPropertyValue("--base").trim();
+    themeColor?.setAttribute("content", base || (root.dataset.theme === "dark" ? "#1f1837" : "#ede3fa"));
+  }
+
+  function showAesthetic(value) {
+    const aesthetic = aesthetics.has(value) ? value : "bubbles";
+    aestheticLabel.textContent = aesthetics.get(aesthetic);
+    if (root.dataset.aesthetic === aesthetic) return;
+    root.dataset.aesthetic = aesthetic;
+    updateThemeColor();
+    queueConnections();
+  }
+
+  aestheticOptions.addEventListener("change", event => {
+    if (event.target.name === "aesthetic") showAesthetic(event.target.value);
+  });
+
+  dialog.addEventListener("close", () => showAesthetic(savedAesthetic));
+
   function showTheme(theme) {
     if (root.dataset.theme !== theme) {
       root.dataset.theme = theme;
-      themeColor?.setAttribute("content", theme === "dark" ? "#1f1837" : "#ede3fa");
+      updateThemeColor();
       queueConnections();
     }
     themeToggle.setAttribute("aria-pressed", String(theme === "dark"));
@@ -103,6 +129,8 @@
     const length = Array.from(values.world_title).length;
     heading.style.setProperty("--title-scale", Math.max(.58, Math.min(1, 15 / length)));
     about.textContent = values.about_me;
+    savedAesthetic = aesthetics.has(values.aesthetic) ? values.aesthetic : "bubbles";
+    if (!dialog.open || state !== "ready") showAesthetic(savedAesthetic);
     savedTheme = values.theme === "dark" ? "dark" : "light";
     themeReady = state === "ready";
     themeToggle.hidden = !themeReady;
@@ -122,6 +150,10 @@
     feedback.textContent = "";
     dialog.querySelector(".backup-feedback").textContent = "";
     dialog.querySelector(".backup-options").open = false;
+    aestheticOptions.open = false;
+    openedAesthetic = savedAesthetic;
+    form.elements.namedItem("aesthetic").value = openedAesthetic;
+    showAesthetic(openedAesthetic);
     dialog.showModal();
     field.select();
   });
@@ -152,6 +184,8 @@
     try {
       const patch = {world_title:title, about_me:aboutValue};
       if (photoChanged) patch.profile_image = draftPhoto;
+      const aesthetic = form.elements.namedItem("aesthetic").value;
+      if (aesthetics.has(aesthetic) && aesthetic !== openedAesthetic) patch.aesthetic = aesthetic;
       await worldPreferences.save(patch);
       dialog.close();
     } catch (error) {
