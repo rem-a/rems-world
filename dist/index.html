@@ -339,6 +339,24 @@ button:disabled{opacity:.6;cursor:wait}
 [data-theme="dark"] .editor::backdrop{background:#120c26aa}
 [data-theme="dark"] :focus-visible{outline-color:#e0b6ff}
 
+
+.delete-bubble{margin-inline-end:auto;color:#81364f}
+.delete-confirm{padding:.65rem 1rem;border-radius:2rem;border:1px solid #a65271;background:#843f60;color:white;font:600 .95rem/1.2 system-ui,sans-serif;cursor:pointer}
+.delete-confirm:hover{background:#6d304c}
+.delete-dialog .delete-description{overflow-wrap:anywhere}
+[data-theme="dark"] .delete-bubble{color:#ffd3df}
+[data-theme="dark"] .delete-confirm{background:#984b6c;border-color:#dc90ad}
+
+
+@media(min-width:851px){
+  .hub > .group-controls{position:absolute;bottom:calc(100% + .6rem);left:50%;width:max-content;transform:translateX(-50%);z-index:2}
+}
+.delete-options{display:grid;gap:.45rem;margin:.25rem 0 1rem;padding:.75rem;border:1px solid #9d81ba80;border-radius:.75rem}
+.delete-options legend{padding:0 .3rem;font-weight:600}
+.delete-dialog .delete-options label{display:flex;align-items:flex-start;gap:.55rem;margin:0;font-weight:500}
+.delete-options input{width:auto;margin:.3rem 0 0;accent-color:#845b9a}
+.delete-options small{display:block;margin-top:.12rem;font-weight:400}
+
 </style>
 </head>
 <body>
@@ -389,9 +407,10 @@ button:disabled{opacity:.6;cursor:wait}
 <canvas class="links" aria-hidden="true"></canvas>
 <div class="branch"></div>
 <div class="hub">
+<div class="group-controls"><button class="add group-back" type="button" hidden>Back</button><button class="add edit-group" type="button" hidden>Edit group</button></div>
 <div class="orb hero"><span class="halo" aria-hidden="true"></span><h1>Rem’s World</h1><h1 class="group-title" data-custom-title tabindex="-1" hidden></h1></div>
 <div class="hub-actions">
-<div class="group-controls"><button class="add group-back" type="button" hidden>Back</button><button class="add edit-group" type="button" hidden>Edit group</button></div>
+
 <div class="cloud-controls">
 <button class="add add-bubble" type="button" hidden>Add bubble</button>
 
@@ -463,6 +482,7 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 <p class="feedback" role="status"></p>
 <div class="editor-actions">
 <button type="button" class="cancel">Cancel</button>
+<button type="button" class="add delete-bubble" hidden>Delete bubble</button>
 <button type="button" class="cancel move-up" hidden>Move up one level</button>
 <button type="submit" class="save">Save bubble</button>
 </div>
@@ -479,6 +499,20 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 <button class="save" type="submit">Sign in</button>
 </div>
 </form>
+</dialog>
+<dialog class="editor delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-description">
+<h2 id="delete-title">Delete bubble?</h2>
+<p class="delete-description" id="delete-description"></p>
+<fieldset class="delete-options" hidden>
+<legend>Child bubbles</legend>
+<label><input type="radio" name="delete-scope" value="keep" checked><span>Keep children<small>Move them up one level.</small></span></label>
+<label><input type="radio" name="delete-scope" value="all"><span>Delete children too<small>Includes every nested bubble.</small></span></label>
+</fieldset>
+<p class="feedback" role="status"></p>
+<div class="editor-actions">
+<button type="button" class="cancel delete-cancel" autofocus>Cancel</button>
+<button type="button" class="delete-confirm">Delete bubble</button>
+</div>
 </dialog>
 <dialog class="editor drop-editor" aria-labelledby="drop-title">
 <form>
@@ -575,6 +609,7 @@ const loginForm = login.querySelector("form");
 const loginFeedback = login.querySelector(".feedback");
 const saveButton = form.querySelector(".save");
 const moveUpButton = form.querySelector(".move-up");
+const deleteButton = form.querySelector(".delete-bubble");
 let activeUser = null;
 let cloudReady = false;
 let importing = false;
@@ -612,6 +647,7 @@ async function setUser(userId) {
   bubbles = [];
   if (editor.open) editor.close();
   if (dropEditor.open) dropEditor.close();
+  if (deleteDialog.open) deleteDialog.close();
   renderBubbles();
   setControls();
   cloudStatus.textContent = userId ? "Loading your bubbles…" : "";
@@ -1202,6 +1238,8 @@ function openEditor(index, trigger) {
   const bubble = index === null ? null : bubbles[index];
   editor.querySelector("h2").textContent = bubble ? "Edit bubble" : "Add a favorite";
   moveUpButton.hidden = !bubble?.parent_id;
+  deleteButton.hidden = !bubble;
+  deleteButton.textContent = bubble?.is_group ? "Delete group" : "Delete bubble";
   title.value = bubble?.title ?? "";
   body.value = bubble?.body ?? "";
   photoRevision++;
@@ -1628,6 +1666,83 @@ dropForm.addEventListener("submit", event => {
     return;
   }
   groupBubbles(pendingDrop.source.id, pendingDrop.target.id, name);
+});
+
+
+const deleteDialog = document.querySelector(".delete-dialog");
+const deleteDescription = deleteDialog.querySelector(".delete-description");
+const deleteFeedback = deleteDialog.querySelector(".feedback");
+const deleteConfirm = deleteDialog.querySelector(".delete-confirm");
+const deleteCancel = deleteDialog.querySelector(".delete-cancel");
+const deleteOptions = deleteDialog.querySelector(".delete-options");
+const keepChildren = deleteOptions.querySelector('[value="keep"]');
+const deleteChildren = deleteOptions.querySelector('[value="all"]');
+let deleteCandidate = null;
+
+deleteButton.addEventListener("click", () => {
+  if (movingBubble || importing || saveButton.disabled || editing === null) return;
+  const bubble = bubbles[editing];
+  if (!bubble) return;
+  deleteCandidate = bubble.id;
+  const hasChildren = bubbles.some(item => item.parent_id === bubble.id);
+  deleteDescription.textContent = 'Delete “' + bubble.title + '”? This can’t be undone.' +
+    (hasChildren ? " Choose what happens to its child bubbles below." : "");
+  deleteOptions.hidden = !hasChildren;
+  keepChildren.checked = true;
+  deleteFeedback.textContent = "";
+  deleteConfirm.textContent = bubble.is_group ? "Delete group" : "Delete bubble";
+  deleteDialog.showModal();
+  deleteCancel.focus();
+});
+
+deleteOptions.addEventListener("change", () => {
+  deleteConfirm.textContent = deleteChildren.checked ? "Delete group and children" : "Delete group";
+});
+
+deleteCancel.addEventListener("click", () => {
+  if (!deleteConfirm.disabled) deleteDialog.close();
+});
+deleteDialog.addEventListener("cancel", event => {
+  if (deleteConfirm.disabled) event.preventDefault();
+});
+deleteDialog.addEventListener("close", () => {
+  deleteCandidate = null;
+  if (editor.open) deleteButton.focus({preventScroll:true});
+});
+
+deleteConfirm.addEventListener("click", async () => {
+  if (!deleteCandidate || deleteConfirm.disabled || movingBubble || importing) return;
+  const id = deleteCandidate;
+  const userId = activeUser;
+  const deleteDescendants = !deleteOptions.hidden && deleteChildren.checked;
+  movingBubble = deleteConfirm.disabled = deleteCancel.disabled = deleteOptions.disabled = true;
+  deleteFeedback.textContent = "Deleting…";
+  try {
+    const {data, error} = await client.rpc("delete_bubble_with_options", {bubble_id:id, delete_descendants:deleteDescendants});
+    if (error) throw error;
+    if (activeUser !== userId) return;
+    const parentId = data.parent_id;
+    const promotedIds = new Set(data.promoted_ids);
+    const deletedIds = new Set(data.deleted_ids);
+    for (const bubble of bubbles) {
+      if (!promotedIds.has(bubble.id)) continue;
+      Object.assign(bubble, {parent_id:parentId, position_x:null, position_y:null});
+    }
+    bubbles = bubbles.filter(bubble => !deletedIds.has(bubble.id));
+    if (deletedIds.has(readingId)) readingId = null;
+    if (deletedIds.has(currentParent)) currentParent = parentId;
+    renderBubbles();
+    returnFocus = addButton;
+    if (editor.open) editor.close();
+    deleteDialog.close();
+    if (!addButton.hidden) addButton.focus({preventScroll:true});
+    cloudStatus.textContent = promotedIds.size ? "Group deleted. Its bubbles moved up one level."
+      : deletedIds.size > 1 ? "Group and child bubbles deleted." : "Bubble deleted.";
+  } catch {
+    if (activeUser === userId) deleteFeedback.textContent = "Couldn’t delete the bubble. Try again.";
+  } finally {
+    movingBubble = deleteConfirm.disabled = deleteCancel.disabled = deleteOptions.disabled = false;
+  }
 });
 
 new ResizeObserver(applyBubblePositions).observe(map);
